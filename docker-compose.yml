@@ -1,0 +1,26 @@
+services:
+  ai-trader-fx:
+    build: {context: ., dockerfile: Dockerfile}
+    image: ai-trader-fx:local
+    profiles: [core]
+    command: ["python", "-m", "http.server", "8080"]
+    ports: ["127.0.0.1:18080:8080"]
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+      - ./logs:/app/logs
+      - ./state:/app/state
+      - ./models:/app/models
+    mem_limit: 4g
+    cpus: 2.0
+  tensortrade-fx:
+    build: {context: ., dockerfile: Dockerfile.tensortrade}
+    image: tensortrade-fx:local
+    profiles: [rl]
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+      - ./state:/app/state
+      - ./models:/app/models
+    mem_limit: 8g
+    cpus: 4.0

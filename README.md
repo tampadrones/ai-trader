@@ -5,6 +5,8 @@
 
 [中文版說明 (Chinese Subpage)](README_zh.md)
 
+Research extension: [FX Month-End Rebalance](docs/FX_MONTH_END_REBALANCE.md)
+
 A professional, config-driven backtesting framework for algorithmic trading, built on Backtrader. Seamlessly test, optimize, and integrate trading strategies with Large Language Models (LLMs) across stocks, crypto, and forex markets.
 
 ![Demo GIF](data/demo.gif)
@@ -263,4 +265,3 @@ If you find this project helpful, please give it a star !
 ## License
 
 This project is licensed under the GNU General Public License v3 (GPL-3.0). See the [LICENSE](LICENSE) file for details.
- 

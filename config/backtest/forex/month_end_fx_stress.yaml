@@ -1,0 +1,2 @@
+broker: {cash: 100000, commission: 0.0}
+strategy: {class: MonthEndFXRebalanceStrategy, params: {cost_scenarios_bps: [0, 1, 2, 5, 10]}}

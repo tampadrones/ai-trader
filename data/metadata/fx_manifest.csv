@@ -1,0 +1,9 @@
+pair,date,source,raw_path,checksum,download_status
+EURUSD,2022-01-31,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/EURUSD/2022-01-31.bi5,,failed
+EURUSD,2022-07-29,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/EURUSD/2022-07-29.bi5,,failed
+GBPUSD,2022-01-31,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/GBPUSD/2022-01-31.bi5,,failed
+GBPUSD,2022-07-29,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/GBPUSD/2022-07-29.bi5,,failed
+USDJPY,2022-07-29,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/USDJPY/2022-07-29.bi5,,failed
+USDJPY,2022-01-31,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/USDJPY/2022-01-31.bi5,,failed
+AUDUSD,2022-01-31,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/AUDUSD/2022-01-31.bi5,,failed
+AUDUSD,2022-07-29,dukascopy,/mnt/ssd/ai-trader-fx-dev/data/fx_raw/AUDUSD/2022-07-29.bi5,,failed

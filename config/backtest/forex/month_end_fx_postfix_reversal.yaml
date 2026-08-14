@@ -1,0 +1,2 @@
+broker: {cash: 100000, commission: 0.0}
+strategy: {class: MonthEndFXPostFixReversalStrategy, params: {trigger: 1.5, entry: '16:05', exit: '17:00', cost_bps: 2.0}}

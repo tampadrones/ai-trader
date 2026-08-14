@@ -1,0 +1,4 @@
+broker: {cash: 100000, commission: 0.0}
+data: {directory: data/fx_parquet, timeframe: minutes, compression: 5, timezone: Europe/London, start_date: '1900-01-01', end_date: '2022-12-31'}
+strategy: {class: MonthEndFXRebalanceStrategy, params: {signals_file: data/signals/fx_month_end/signals.csv, cost_bps: 2.0}}
+constraints: {max_pair_exposure: 0.25, max_gross: 1.0, leverage: 1.0}

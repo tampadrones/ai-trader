@@ -1,0 +1,14 @@
+{
+  "phase": "implementation_local_validation",
+  "workspace": "/mnt/ssd/ai-trader-fx-dev",
+  "branch": "feature/fx-month-end-rebalance",
+  "upstream_ai_trader_sha": "7681fe331fb638beab1ae20d3552c802bbaa9174",
+  "tensortrade_sha": "d58afba23deb1fded39793203b7997c3990bb032",
+  "zeus": {"ssh": "zeus", "host": "10.0.0.5", "user": "truenas_admin", "docker_access": false},
+  "data_source": "Dukascopy with Forexite fallback",
+  "development": null,
+  "holdout": null,
+  "deterministic_classification": null,
+  "tensortrade": null,
+  "remaining": ["implementation", "tests", "deployment", "data", "backtest", "report"]
+}

@@ -1,0 +1,7 @@
+{
+  "threshold": 1.0,
+  "cutoff": "second-to-last valid equity trading day",
+  "timezone": "Europe/London",
+  "sha256": "bfa4fbf4bb22ddf73f92df05d5465ccd9347c5758465b329373e7571854fc352",
+  "rows": 800
+}
