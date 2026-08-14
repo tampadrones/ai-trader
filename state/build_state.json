@@ -1,5 +1,5 @@
 {
-  "phase": "zeus_deployment_blocked",
+  "phase": "blocked_zeus_docker_storage_permissions",
   "workspace": "/mnt/ssd/ai-trader-fx-dev",
   "branch": "feature/fx-month-end-rebalance",
   "upstream_ai_trader_sha": "7681fe331fb638beab1ae20d3552c802bbaa9174",
@@ -9,6 +9,7 @@
   "development": {"smoke_events": 3, "smoke_net_return": -0.0062922861937657615, "scientific": false},
   "holdout": null,
   "deterministic_classification": null,
-  "tensortrade": null,
+  "tensortrade": {"status": "not_started_deterministic_gate_not_reached"},
+  "local_tests": {"upstream_passed": 402, "upstream_skipped": 28, "fx_passed": 3, "docker_image": "sha256:0da4f00d38a79edc0891857e9251822bd03ef749c5b727e1d444dca047f91172"},
   "remaining": ["zeus_permissions", "full_fx_data", "backtest", "controls", "holdout", "report", "rl_gate", "durability"]
 }
