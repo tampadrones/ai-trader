@@ -1,0 +1,10 @@
+{
+  "frozen_at_commit": "491a4cfde05b7433d2eae4b1ccf3e897d4644134",
+  "signal": {"relative_return": "local_equity_month_to_date - SP500_month_to_date", "cutoff": "second-to-last valid equity trading day", "volatility": "sample stddev of prior 12 monthly relative returns; minimum 3", "threshold_abs_z": 1.0},
+  "pairs": ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD"],
+  "entry_london": "15:00", "exit_london": "16:05", "timezone": "Europe/London",
+  "capital": 100000, "max_pair_notional": 0.25, "max_gross_notional": 1.0, "leverage": 1.0,
+  "cost_scenarios_bps": [0, 1, 2, 5, 10],
+  "development_end": "2022-12-31", "holdout_start": "2023-01-01",
+  "data_source": "Dukascopy primary; Forexite fallback", "holdout_tuning": false
+}

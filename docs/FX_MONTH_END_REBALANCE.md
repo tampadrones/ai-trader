@@ -24,8 +24,9 @@ handles GMT/BST; no fixed UTC offset is used.
 ## Data
 
 `download_fx_intraday.py` downloads cached, retrying Dukascopy daily `.bi5`
-files and records a checksum/status manifest. Normalized research bars must be
-UTC OHLC with a derived London timestamp. Files are intended for Zeus under
+files and records a checksum/status manifest; Forexite daily ZIP is the tested
+fallback and is converted from Europe/Berlin local time to UTC 5-minute OHLC.
+Normalized research bars must be UTC OHLC with a derived London timestamp. Files are intended for Zeus under
 `data/fx_raw`, `data/fx_parquet`, `data/metadata`, and `data/signals`.
 
 ## Commands
