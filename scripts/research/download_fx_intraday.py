@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Resumable Dukascopy downloader; raw files are never fabricated."""
-import argparse, csv, hashlib, time, io, zipfile
+import argparse, csv, hashlib, time, io, zipfile, calendar
 from datetime import date, timedelta, datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -45,11 +45,24 @@ def extract_5m(zip_path, pair, day, root):
             w.writerow([ts,items[0]["<OPEN>"],max(x["<HIGH>"] for x in items),min(x["<LOW>"] for x in items),items[-1]["<CLOSE>"]])
     return out,len(grouped)
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("--root",required=True); ap.add_argument("--pairs",default=','.join(DUKA)); ap.add_argument("--start",required=True); ap.add_argument("--end",required=True); ap.add_argument("--source",choices=["auto","dukascopy","forexite"],default="auto"); a=ap.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument("--root",required=True); ap.add_argument("--pairs",default=','.join(DUKA)); ap.add_argument("--start",required=True); ap.add_argument("--end",required=True); ap.add_argument("--source",choices=["auto","dukascopy","forexite"],default="auto"); ap.add_argument("--month-end-windows",action="store_true",help="download the final three weekdays of each month only"); a=ap.parse_args()
     root=Path(a.root); meta=root/"data/metadata"; meta.mkdir(parents=True,exist_ok=True); manifest=meta/"fx_manifest.csv"; exists=manifest.exists(); f=manifest.open("a",newline=""); fields=["pair","date","source","raw_path","clean_path","row_count","checksum","download_status"]; w=csv.DictWriter(f,fieldnames=fields)
     if not exists: w.writeheader()
     d=date.fromisoformat(a.start); end=date.fromisoformat(a.end)
-    while d<=end:
+    dates=[]
+    if a.month_end_windows:
+        cursor=date(d.year,d.month,1)
+        while cursor<=end:
+            last=date(cursor.year,cursor.month,calendar.monthrange(cursor.year,cursor.month)[1]); candidates=[]
+            for n in range(10):
+                x=last-timedelta(days=n)
+                if x.weekday()<5: candidates.append(x)
+                if len(candidates)==3: break
+            dates.extend(reversed(candidates)); cursor=(date(cursor.year+1,1,1) if cursor.month==12 else date(cursor.year,cursor.month+1,1))
+        dates=[x for x in dates if d<=x<=end]
+    else:
+        while d<=end: dates.append(d); d+=timedelta(days=1)
+    for d in dates:
         for pair in a.pairs.split(','):
             raw,status=fetch_day(pair,d,root) if a.source != "forexite" else (Path(""),"failed"); source="dukascopy"
             if status=="failed":
