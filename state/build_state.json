@@ -11,5 +11,7 @@
   "deterministic_classification": "REJECTED",
   "tensortrade": {"status": "environment_smoke_passed_training_skipped_by_rejection_gate"},
   "local_tests": {"upstream_passed": 402, "upstream_skipped": 28, "fx_passed": 3, "docker_image": "sha256:0da4f00d38a79edc0891857e9251822bd03ef749c5b727e1d444dca047f91172"},
-  "remaining": ["durability_audit"]
+  "docker_images": {"ai_trader_fx": "sha256:9d928a0acaba97c0d22d55b80a6c3e262bc28c81db533e3d279a03ede9b0114d", "tensortrade_fx": "sha256:65926ad910a4986a16d8a488a38095fb72ba364450a8c7099e79a651bcedeb96"},
+  "durability": {"core_restarted": true, "data_survives": true, "results_survive": true, "state_survives": true, "unrelated_services_healthy": true},
+  "remaining": []
 }

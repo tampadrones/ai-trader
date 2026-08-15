@@ -15,4 +15,6 @@
 - Holdout result: 65 events, -0.3194% net at 2 bp, Sharpe -0.0761, max DD -1.2379%
 - TensorTrade result: environment smoke passed; training skipped because deterministic classification was REJECTED
 - Deterministic classification: REJECTED
-- Remaining work: final container restart/durability audit and optional richer pair-level report tables
+- Zeus images: `ai-trader-fx:local` sha256:9d928a0acaba97c0d22d55b80a6c3e262bc28c81db533e3d279a03ede9b0114d; `tensortrade-fx:local` sha256:65926ad910a4986a16d8a488a38095fb72ba364450a8c7099e79a651bcedeb96
+- Durability audit: core container restarted successfully; data, results, and frozen state survived; unrelated Open WebUI, Redis, Ollama, and ZeroTier remained healthy
+- Remaining work: none for the applicable rejected-hypothesis completion path
