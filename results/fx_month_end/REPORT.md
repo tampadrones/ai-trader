@@ -10,6 +10,14 @@ p-values were `0.5894` development and `0.6914` holdout. RL training was not
 scientifically justified and was skipped; only its container/environment smoke
 test was run.
 
+## Provenance
+
+- `upstream_base_sha`: `7681fe331fb638beab1ae20d3552c802bbaa9174`
+- `deterministic_freeze_sha`: `491a4cfde05b7433d2eae4b1ccf3e897d4644134`
+- `final_research_commit`: `e3f8b8a3f9f6c9bdecf5de044a17cf66d8e1511a`
+- Zeus production root: `/mnt/tank/ai-trader-fx`
+- Production research execution: Docker on Zeus
+
 ## Architecture and data
 
 Development/control is fieldvision. Production research runs inside the Zeus
