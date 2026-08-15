@@ -1,0 +1,2 @@
+# Isolated calendar dependency for TLT data-semantics validation.
+pandas-market-calendars==5.4.0

@@ -1,0 +1,81 @@
+{
+  "status": "design_only",
+  "frozen": false,
+  "experiment": "tlt_month_end_rebalance",
+  "branch": "feature/tlt-month-end-rebalance",
+  "base_commit": "945784361c8034a2f3ef3aaea16f247512808d5b",
+  "upstream_base_sha": "7681fe331fb638beab1ae20d3552c802bbaa9174",
+  "deterministic_freeze_sha": null,
+  "final_research_commit": null,
+  "frozen_config_sha256": null,
+  "provider": {
+    "primary_candidate": "polygon_massive_us_stocks_sip",
+    "fallback_candidate": "alpaca_historical_sip",
+    "provider_history_floor": "2003-09-10",
+    "instrument_level_validated": false,
+    "credential_present": false,
+    "frequency": "1-minute locally resampled to 5-minute",
+    "feed_scope": "consolidated SIP all US exchanges",
+    "timestamp_semantics": "UTC interval-start timestamp",
+    "missing_interval_policy": "no fill; explicit missing-bar status",
+    "pagination": "provider pagination/next_url retained in raw-cache manifest",
+    "adjustment_semantics": "execution raw; signal split-adjusted plus point-in-time distributions",
+    "empirical_validation": "not_performed_no_credentials"
+  },
+  "signal": {
+    "equity_symbol": "SPY",
+    "bond_symbol": "TLT",
+    "price_basis": "split_adjusted_price_plus_ex_date_distributions",
+    "formula": "point_in_time_total_return(SPY) - point_in_time_total_return(TLT)",
+    "direction": "positive=long_TLT; negative=short_TLT; zero=no_trade",
+    "normalization": "none_initially",
+    "threshold": 0.0
+  },
+  "accounting": {
+    "adjacent_return": "(P_t + sum(D_tj)) / P_t_minus_1 - 1",
+    "price_basis": "common split-adjusted share basis",
+    "distribution_date": "ex_date",
+    "payment_date": "provenance_only",
+    "future_actions": "excluded_by_ex_date_cutoff",
+    "missing_action_record": "exclude_affected_signal_month",
+    "declaration_date_policy": "if supplied must be on_or_before_cutoff",
+    "execution_basis": "raw_intraday_prices"
+  },
+  "timing": {
+    "timezone": "America/New_York",
+    "cutoff_design": "PRIOR_CLOSE",
+    "signal_cutoff": "prior_common_trading_day_scheduled_regular_session_close",
+    "entry": "final_common_trading_day_15:00_5m_interval_start_open",
+    "exit": "final_common_trading_day_15:55_5m_interval_close_at_16:00",
+    "early_close_policy": "skip_if_full_window_unavailable"
+  },
+  "proposed_partitions": {
+    "first_complete_usable_month": "2003-10-01",
+    "development": "2003-10-01_through_2017-12-31",
+    "holdout": "2018-01-01_through_2026-07-31",
+    "approximate_calendar_events": {"development": 171, "holdout": 103}
+  },
+  "cost_scenarios_bps_round_trip": [0, 1, 2, 5, 10],
+  "random_seed": 42,
+  "minimum_permutations_or_resamples": 10000,
+  "data_smoke": {
+    "provider": "Yahoo Finance Chart API daily discovery only",
+    "interval": "1d",
+    "sample": "2021-01-04_through_2021-01-29",
+    "symbols": ["TLT", "SPY", "IEF", "SHY"],
+    "timezone_semantics": "America/New_York",
+    "intraday_status": "historical_5m_not_validated",
+    "long_range_status": "rate_limited_during_smoke",
+    "provider_validation_status": "blocked_without_polygon_or_alpaca_credentials"
+  },
+  "calendar": {
+    "library_candidate": "pandas-market-calendars",
+    "validated_pin": "5.4.0",
+    "runtime_module": "ai_trader/research/tlt_calendar.py",
+    "calendar": "NYSE regular session proxy, intersected with validated TLT/SPY bars",
+    "early_close_policy": "skip_if_scheduled_close_before_16:00_America/New_York"
+  },
+  "semantics_tests": {"status": "passed", "test_count": 25, "scope": "data/calendar/timestamp/provider normalization only"},
+  "promotion_gate": ["REJECTED", "INCONCLUSIVE", "SUPPORTED_FOR_FURTHER_RESEARCH"],
+  "recommendation": "DESIGN_REVISION_REQUIRED"
+}
