@@ -1,47 +1,66 @@
-# FX Month-End Rebalance Report
+# FX Month-End Rebalance Research Report
 
-## Status
+## Executive summary
 
-This report records an implementation and smoke validation, not a completed
-scientific backtest. Full deterministic development/holdout execution is
-blocked because the instructed Zeus SSH account (`truenas_admin`) cannot access
-Docker (`/run/docker.sock`, permission denied) or write the large persistent
-datasets under `/mnt`; root SSH is not authorized and passwordless sudo is not
-available. The project is deployed to the writable Zeus home path so it can
-resume immediately after account permissions are corrected.
+The deterministic control is **REJECTED**. Development (2010–2022) was mildly
+positive at base 2 bp (`201` events, `+3.7051%`, Sharpe `0.225`, max drawdown
+`-2.952%`), but the untouched 2023–2026 holdout was negative (`65` events,
+`-0.3194%`, Sharpe `-0.076`, max drawdown `-1.238%`). The 10,000-seed control
+p-values were `0.5894` development and `0.6914` holdout. RL training was not
+scientifically justified and was skipped; only its container/environment smoke
+test was run.
 
-## Implemented
+## Architecture and data
 
-- ai-trader branch `feature/fx-month-end-rebalance`, upstream `7681fe3`.
-- TensorTrade pin `d58afba23deb1fded39793203b7997c3990bb032`.
-- UTC canonical data normalization and Europe/London DST conversion.
-- Dukascopy downloader with retries/cache/checksum and tested Forexite fallback.
-- Forexite 1-minute ZIP to 5-minute OHLC conversion (Berlin-local source to UTC).
-- Frozen signal builder, deterministic event runner, costs, controls, audit, and constrained RL adapter.
-- Docker/Compose images with separated core/RL profiles.
+Development/control is fieldvision. Production research runs inside the Zeus
+Docker Compose project at `/mnt/tank/ai-trader-fx`, with persistent mounts for
+data, results, logs, models, and state. The primary Dukascopy endpoint was rate
+limited (`429`); the tested fallback was Forexite daily ZIP data. Acquisition
+covered 2010–2026-07 month-end windows: 597 daily ZIPs, all four pairs, with
+checksums and 5-minute OHLC normalization. Forexite timestamps were converted
+from Europe/Berlin to UTC; London event times use `ZoneInfo('Europe/London')`.
 
-## Smoke evidence
+## Frozen signal and control
 
-The Forexite fallback produced 288 winter and 276 summer 5-minute bars per pair
-for all four pairs with checksums and cache status. The three-event smoke
-control returned net `-0.6292%`, annualized event Sharpe `-3.97`, and max drawdown
-`-0.3866%`; this is not used to classify the hypothesis. Fieldvision Docker
-image built successfully as `ai-trader-fx:fieldvision`, digest
-`sha256:0da4f00d38a79edc0891857e9251822bd03ef749c5b727e1d444dca047f91172`.
+The signal is local equity month-to-date return minus S&P 500 return, cut off at
+the second-to-last valid equity trading day. Volatility is the sample standard
+deviation of prior monthly relative returns, with `abs(z)>1` frozen. Primary
+entry/exit is 15:00/16:05 London. Costs are explicit round-trip synthetic basis
+points; leverage is 1.0, pair notional is capped at 25%, and gross notional at
+100%.
 
-## Scientific results
+## Cost sensitivity
 
-Development, falsification, deterministic holdout, statistical classification,
-TensorTrade training, RL holdout, charts, and final recommendation are pending
-Zeus Docker/storage access and must not be fabricated. RL is therefore not
-started.
+| Round-trip cost | Development net return |
+|---:|---:|
+| 0 bp | 7.958% |
+| 1 bp | 5.810% |
+| 2 bp | 3.705% |
+| 5 bp | -2.363% |
+| 10 bp | -11.702% |
 
-## Resume commands
+Break-even cost was approximately `3.85 bp`. The bootstrap 95% interval for
+development compounded return was `[-4.08%, 12.25%]` using seed 42 and 10,000
+resamples.
 
-```bash
-rsync -a --exclude='.git' --exclude='data/fx_raw' --exclude='data/fx_parquet' --exclude='results' --exclude='logs' --exclude='models' /mnt/ssd/ai-trader-fx-dev/ zeus:/home/truenas_admin/ai-trader-fx/
-ssh zeus 'cd /home/truenas_admin/ai-trader-fx && docker compose build'
-ssh zeus 'cd /home/truenas_admin/ai-trader-fx && python3 scripts/research/download_fx_intraday.py --root /home/truenas_admin/ai-trader-fx --start 2022-01-31 --end 2022-01-31'
-```
+## Falsification
 
-No real-money execution, broker, credentials, or live trading endpoint exists.
+The inverted-signal control is available in `inverted_signal_results.csv`.
+Randomized controls use seed 42 and 10,000 permutations. Fixed timing placebos
+were negative: 13:00–14:05 returned `-7.162%` and 14:00–15:05 returned
+`-5.918%` in development. These controls, weak development Sharpe, cost
+sensitivity, and failed holdout support rejection rather than further tuning.
+
+## TensorTrade gate
+
+The pinned TensorTrade adapter/container passed reset, observation-shape,
+constrained-action, directional-action, and cost-reward smoke checks. PPO/RL
+training and holdout evaluation were skipped because the deterministic result
+was rejected, as required by the research protocol.
+
+## Recommendation and limitations
+
+Recommendation: **REJECT** for this hypothesis; do not paper trade based on
+these results. The research uses sparse month-end windows and Forexite fallback
+data, lacks bid/ask history, and the supplied implementation’s metrics are
+event-level summaries. No real-money execution or broker integration exists.

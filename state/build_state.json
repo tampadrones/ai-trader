@@ -1,15 +1,15 @@
 {
-  "phase": "blocked_zeus_docker_storage_permissions",
+  "phase": "deterministic_complete_rl_skipped_rejected",
   "workspace": "/mnt/ssd/ai-trader-fx-dev",
   "branch": "feature/fx-month-end-rebalance",
   "upstream_ai_trader_sha": "7681fe331fb638beab1ae20d3552c802bbaa9174",
   "tensortrade_sha": "d58afba23deb1fded39793203b7997c3990bb032",
   "zeus": {"ssh": "zeus", "host": "10.0.0.5", "user": "truenas_admin", "docker_access": false, "writable_home": "/home/truenas_admin"},
   "data_source": "Dukascopy with Forexite fallback",
-  "development": {"smoke_events": 3, "smoke_net_return": -0.0062922861937657615, "scientific": false},
-  "holdout": null,
-  "deterministic_classification": null,
-  "tensortrade": {"status": "not_started_deterministic_gate_not_reached"},
+  "development": {"events": 201, "net_return": 0.037050869485059756, "sharpe": 0.224879753716477, "max_drawdown": -0.0295193430659052, "cost_bps": 2},
+  "holdout": {"events": 65, "net_return": -0.0031935143675421163, "sharpe": -0.07607829067590988, "max_drawdown": -0.01237929372151092, "cost_bps": 2},
+  "deterministic_classification": "REJECTED",
+  "tensortrade": {"status": "environment_smoke_passed_training_skipped_by_rejection_gate"},
   "local_tests": {"upstream_passed": 402, "upstream_skipped": 28, "fx_passed": 3, "docker_image": "sha256:0da4f00d38a79edc0891857e9251822bd03ef749c5b727e1d444dca047f91172"},
-  "remaining": ["zeus_permissions", "full_fx_data", "backtest", "controls", "holdout", "report", "rl_gate", "durability"]
+  "remaining": ["durability_audit"]
 }
