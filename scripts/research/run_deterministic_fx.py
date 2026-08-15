@@ -12,9 +12,9 @@ def main():
     for pair,g in sig.groupby('pair'):
         files=sorted(Path(a.root,'data/fx_parquet',pair).glob('*.csv'))
         if not files: continue
-        bars=pd.concat([pd.read_csv(f) for f in files],ignore_index=True); bars.timestamp_utc=pd.to_datetime(bars.timestamp_utc,utc=True,format='mixed'); bars['london']=bars.timestamp_utc.dt.tz_convert(LONDON); bars['date']=bars.london.dt.date; bars=bars.sort_values('london').set_index('london')
+        bars=pd.concat([pd.read_csv(f) for f in files],ignore_index=True); bars.timestamp_utc=pd.to_datetime(bars.timestamp_utc,utc=True,format='mixed'); bars['london']=bars.timestamp_utc.dt.tz_convert(LONDON); bars['date']=bars.london.dt.date; bars=bars.sort_values('london').set_index('london'); month_dates={m:sorted(set(x.date)) for m,x in bars.groupby(bars.date.map(lambda d: pd.Timestamp(d).to_period('M')))}
         for _,s in g.iterrows():
-            month=s.month.to_period('M'); dates=sorted({d for d in bars.date if pd.Timestamp(d).to_period('M')==month})
+            month=s.month.to_period('M'); dates=month_dates.get(month, [])
             if not dates: continue
             event=dates[-1]; entry=pd.Timestamp(f'{event} 15:00',tz=LONDON); exit_=pd.Timestamp(f'{event} 16:05',tz=LONDON)
             eb=bars.iloc[bars.index.get_indexer([entry],method='nearest')[0]]; xb=bars.iloc[bars.index.get_indexer([exit_],method='nearest')[0]]
