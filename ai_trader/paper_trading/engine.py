@@ -32,6 +32,8 @@ class PaperTradingEngine:
             account, positions = Account.initialize(initial_cash), {}
         self.ledger = PortfolioLedger(account, positions)
         self.risk = RiskEngine(risk_config or RiskConfig())
+        saved_risk = self.store.get_state("risk_state") or {}
+        self.risk.trades_today = saved_risk.get("trades_today", 0)
         self.broker = PaperBroker(self.ledger, spread_bps, slippage_bps, commission_bps)
         for saved_order in self.store.get_state("open_orders") or []:
             intent_data = saved_order["intent"]
@@ -49,47 +51,81 @@ class PaperTradingEngine:
         self.last_bar: str | None = self.store.get_state("last_bar")
         self.last_strategy_evaluation: str | None = self.store.get_state("last_strategy_evaluation")
 
-    def _persist(self, event_id: str, event_type: str, timestamp: datetime, payload: object) -> None:
+    def restore_strategy(self, strategy) -> None:
+        state = self.store.get_state("strategy_state")
+        if state and hasattr(strategy, "restore"):
+            strategy.restore(state)
+
+    def _strategy_context(self, context: dict | None = None) -> dict:
+        position = self.ledger.positions.get("SPY")
+        result = {
+            "position_quantity": position.quantity if position else 0.0,
+            "equity": self.ledger.account.equity,
+            "pending_order": bool(self.broker.open_orders),
+        }
+        if context:
+            result.update(context)
+        return result
+
+    def _persist(self, event_id: str, event_type: str, timestamp: datetime, payload: object, strategy=None) -> None:
         with self.store.transaction():
             self.store.save_event(event_id, event_type, timestamp.isoformat(), payload)
             self.store.set_state("ledger", self.ledger.as_dict())
             self.store.set_state("last_bar", self.last_bar)
             self.store.set_state("last_strategy_evaluation", self.last_strategy_evaluation)
             self.store.set_state("open_orders", self.broker.state())
+            self.store.set_state("risk_state", {"trades_today": self.risk.trades_today})
+            if strategy is not None and hasattr(strategy, "state"):
+                self.store.set_state("strategy_state", strategy.state())
 
     def run(self, bars: list[MarketBar], strategy: Strategy) -> None:
         for index, bar in enumerate(bars):
-            if self.store.is_processed(bar.event_id):
-                continue
-            try:
-                fills = self.broker.on_bar(bar)
-                self.risk.open_orders = len(self.broker.open_orders)
-                for fill in fills:
-                    self._persist(fill.fill_id, "fill", fill.timestamp, asdict(fill))
-                self.ledger.mark_to_market({bar.symbol: bar.close})
-                decision, intent = strategy.on_bar(bar, index)
-                self.last_strategy_evaluation = decision.decision_id
-                self._persist(decision.decision_id, "strategy_decision", bar.timestamp, asdict(decision))
-                if intent is not None:
-                    risk_decision = self.risk.evaluate(intent, bar, self.ledger)
-                    self._persist(risk_decision.decision_id, "risk_decision", bar.timestamp, asdict(risk_decision))
-                    if risk_decision.approved:
-                        order = Order(new_id("order"), intent)
-                        self.broker.submit(order, bar)
-                        self.risk.open_orders += 1
-                        self._persist(order.order_id, "order", bar.timestamp, asdict(order))
-                self.last_bar = bar.event_id
-                with self.store.transaction():
-                    self.store.mark_processed(bar.event_id, bar.timestamp.isoformat())
-                    self.store.set_state("ledger", self.ledger.as_dict())
-                    self.store.set_state("last_bar", self.last_bar)
-                    self.store.set_state("last_strategy_evaluation", self.last_strategy_evaluation)
-                    self.store.set_state("open_orders", self.broker.state())
-            except Exception as exc:
-                self.last_error = f"{type(exc).__name__}: {exc}"
-                self.store.set_state("last_error", self.last_error)
-                self.store.conn.commit()
-                raise
+            self.process_bar(bar, strategy, index=index)
+
+    def process_bar(self, bar: MarketBar, strategy: Strategy, *, index: int = 0,
+                    event_id: str | None = None, context: dict | None = None) -> bool:
+        event_key = event_id or bar.event_id
+        if self.store.is_processed(event_key):
+            return False
+        try:
+            fills = self.broker.on_bar(bar)
+            self.risk.open_orders = len(self.broker.open_orders)
+            for fill in fills:
+                self._persist(fill.fill_id, "fill", fill.timestamp, asdict(fill), strategy)
+            self.ledger.mark_to_market({bar.symbol: bar.close})
+            decision, intent = strategy.on_bar(bar, index, self._strategy_context(context))
+            self.last_strategy_evaluation = decision.decision_id
+            self._persist(decision.decision_id, "strategy_decision", bar.timestamp, asdict(decision), strategy)
+            if intent is not None:
+                risk_decision = self.risk.evaluate(intent, bar, self.ledger)
+                self._persist(risk_decision.decision_id, "risk_decision", bar.timestamp, asdict(risk_decision), strategy)
+                if risk_decision.approved:
+                    order = Order(new_id("order"), intent)
+                    self.broker.submit(order, bar)
+                    self.risk.open_orders += 1
+                    self.risk.trades_today += 1
+                    self._persist(order.order_id, "order", bar.timestamp, asdict(order), strategy)
+            self.last_bar = event_key
+            with self.store.transaction():
+                self.store.mark_processed(event_key, bar.timestamp.isoformat())
+                self.store.set_state("ledger", self.ledger.as_dict())
+                self.store.set_state("last_bar", self.last_bar)
+                self.store.set_state("last_strategy_evaluation", self.last_strategy_evaluation)
+                self.store.set_state("open_orders", self.broker.state())
+                self.store.set_state("risk_state", {"trades_today": self.risk.trades_today})
+                if hasattr(strategy, "state"):
+                    self.store.set_state("strategy_state", strategy.state())
+            return True
+        except Exception as exc:
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.store.set_state("last_error", self.last_error)
+            self.store.conn.commit()
+            raise
+
+    def set_kill_switch(self, active: bool) -> None:
+        self.ledger.account.kill_switch = bool(active)
+        self.store.set_state("ledger", self.ledger.as_dict())
+        self.store.conn.commit()
 
     def status(self) -> dict:
         return {

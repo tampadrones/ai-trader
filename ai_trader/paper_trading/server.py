@@ -11,11 +11,36 @@ import time
 
 from .engine import PaperTradingEngine
 from .market_runtime import AlpacaMarketRuntime
+from .risk import RiskConfig
+from .strategies import LiveDataValidationStrategy
 
 
 def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "alpaca") -> None:
-    engine = PaperTradingEngine(state_path, mode=mode)
-    market_runtime = AlpacaMarketRuntime(engine.store) if mode == "PAPER" and market_data == "alpaca" else None
+    validation_strategy = None
+    if mode == "PAPER" and market_data == "alpaca":
+        validation_strategy = LiveDataValidationStrategy("SPY", 5, 20, 0.01)
+        risk_config = RiskConfig(
+            max_position_notional=2_000.0,
+            max_position_percent_equity=0.02,
+            max_gross_exposure=5_000.0,
+            max_net_exposure=2_000.0,
+            max_order_notional=2_000.0,
+            max_open_orders=1,
+            max_daily_loss=250.0,
+            max_drawdown=500.0,
+            max_trades_per_day=4,
+            allow_shorting=False,
+            symbol_allowlist={"SPY"},
+            strategy_allowlist={validation_strategy.strategy_id},
+            market_hours_only=True,
+            stale_data_limit_seconds=300,
+        )
+    else:
+        risk_config = None
+    engine = PaperTradingEngine(state_path, mode=mode, risk_config=risk_config)
+    market_runtime = (AlpacaMarketRuntime(
+        engine.store, engine=engine, strategy=validation_strategy)
+        if mode == "PAPER" and market_data == "alpaca" else None)
     started_at = time.time()
     httpd: ThreadingHTTPServer | None = None
     stopping = threading.Event()
@@ -44,13 +69,18 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 body_data = engine.status()
                 body_data["lifecycle"] = market_runtime.lifecycle if market_runtime else "RUNNING"
                 body_data["uptime_seconds"] = round(time.time() - started_at, 3)
-                body_data["trading_enabled"] = False
+                body_data["trading_enabled"] = bool(
+                    market_runtime and market_runtime.strategy and not body_data["kill_switch"]
+                )
                 body_data["safe_halt"] = False
-                body_data["strategy"] = {
-                    "enabled": [],
-                    "smoke_strategy": "TEST_ONLY_DISABLED",
+                body_data["market_data_provider"] = "alpaca" if market_runtime else None
+                body_data["market_data_feed"] = market_runtime.feed if market_runtime else None
+                body_data["execution_provider"] = "internal_paper"
+                body_data["external_broker_orders_enabled"] = False
+                body_data["strategy"] = (market_runtime.strategy.status() if market_runtime and market_runtime.strategy else {
+                    "enabled": [], "smoke_strategy": "TEST_ONLY_DISABLED",
                     "last_evaluation": engine.last_strategy_evaluation,
-                }
+                })
                 body_data["provider"] = market_runtime.status() if market_runtime else {"provider": None, "connected": False}
                 body = json.dumps(body_data, sort_keys=True).encode()
                 content_type = "application/json"
@@ -59,6 +89,25 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_POST(self):  # noqa: N802
+            if self.path != "/control/kill-switch":
+                self.send_error(404)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                if not isinstance(payload.get("active"), bool):
+                    raise ValueError("active must be boolean")
+                engine.set_kill_switch(payload["active"])
+                body = json.dumps({"kill_switch": payload["active"]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                self.send_error(400, str(exc))
 
         def log_message(self, *_args):
             return

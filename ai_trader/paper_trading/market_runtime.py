@@ -21,15 +21,33 @@ def _now() -> datetime:
 
 
 class AlpacaMarketRuntime:
-    """Poll completed Alpaca bars and persist them without invoking strategies."""
+    """Poll completed Alpaca bars and optionally evaluate a paper-only strategy."""
 
     def __init__(self, store: PaperStore, *, symbols: tuple[str, ...] = ("SPY", "TLT"), poll_seconds: int = 60,
-                 stale_seconds: int = 300, provider: AlpacaProvider | None = None) -> None:
+                 stale_seconds: int = 300, provider: AlpacaProvider | None = None, engine=None, strategy=None) -> None:
         self.store = store
         self.symbols = symbols
         self.poll_seconds = max(10, poll_seconds)
         self.stale_seconds = max(30, stale_seconds)
         self.provider = provider or AlpacaProvider()
+        self.engine = engine
+        self.strategy = strategy
+        self.strategy_watermark = self.store.get_state("validation_strategy_watermark")
+        if self.strategy is not None and self.engine is not None:
+            self.engine.restore_strategy(self.strategy)
+            cutoff = None
+            if self.strategy_watermark:
+                cutoff = datetime.fromisoformat(self.strategy_watermark)
+            bootstrap = self.store.recent_market_bars(self.strategy.symbol, self.strategy.slow_period)
+            if cutoff is not None:
+                bootstrap = [bar for bar in bootstrap if bar.timestamp <= cutoff]
+            self.strategy.bootstrap(bootstrap)
+            if self.strategy_watermark is None:
+                latest = self.store.latest_market_bar(self.strategy.symbol)
+                if latest:
+                    self.strategy_watermark = latest[0]
+                    self.store.set_state("validation_strategy_watermark", self.strategy_watermark)
+                    self.store.conn.commit()
         self.lifecycle = "STOPPED"
         self.authenticated = False
         self.connected = False
@@ -174,6 +192,32 @@ class AlpacaMarketRuntime:
                 self.symbol_status[bar.symbol]["receipt_timestamp"] = now.isoformat()
             else:
                 self.bars_deduplicated += 1
+        should_process = inserted or not self.store.is_processed(event_id)
+        if should_process and self.strategy is not None and self.engine is not None and bar.symbol == self.strategy.symbol:
+            if self.strategy_watermark is None or bar.timestamp > datetime.fromisoformat(self.strategy_watermark):
+                self.engine.process_bar(
+                    bar,
+                    self.strategy,
+                    event_id=event_id,
+                    context={"flatten": self._flatten_due(bar.timestamp)},
+                )
+                self.strategy_watermark = bar.timestamp.isoformat()
+                self.store.set_state("validation_strategy_watermark", self.strategy_watermark)
+                self.store.conn.commit()
+
+    @staticmethod
+    def _flatten_due(timestamp: datetime) -> bool:
+        """Flatten ten minutes before each session's scheduled close."""
+        try:
+            import pandas_market_calendars as mcal
+            schedule = mcal.get_calendar("NYSE").schedule(
+                start_date=timestamp.date(), end_date=timestamp.date())
+            if schedule.empty:
+                return False
+            close = schedule.iloc[0]["market_close"].to_pydatetime()
+            return timestamp >= close - timedelta(minutes=10)
+        except Exception:
+            return False
 
     def _refresh_symbol(self, symbol: str) -> None:
         with self._lock:
@@ -219,6 +263,8 @@ class AlpacaMarketRuntime:
                 "bars_deduplicated": self.bars_deduplicated,
                 "incomplete_bars_skipped": self.incomplete_bars_skipped,
                 "market_bars_persisted": self.store.count_market_bars(),
+                "strategy": self.strategy.status() if self.strategy is not None else None,
+                "strategy_watermark": self.strategy_watermark,
             }
 
     def metrics(self) -> str:
@@ -237,4 +283,13 @@ class AlpacaMarketRuntime:
             age = item["age_seconds"] if item["age_seconds"] is not None else -1
             lines.append(f'ai_trader_latest_bar_age_seconds{{symbol="{safe_symbol}"}} {age}')
             lines.append(f'ai_trader_symbol_stale{{symbol="{safe_symbol}"}} {int(item["stale"])}')
+        strategy = status.get("strategy")
+        if strategy:
+            lines.extend([
+                f"ai_trader_strategy_evaluations {strategy['evaluations']}",
+                f"ai_trader_strategy_warmup_evaluations {strategy['warmup_evaluations']}",
+                f"ai_trader_strategy_intents {strategy['intents']}",
+                f"ai_trader_strategy_holds {strategy['holds']}",
+                f"ai_trader_strategy_flatten_actions {strategy['flatten_actions']}",
+            ])
         return "\n".join(lines) + "\n"

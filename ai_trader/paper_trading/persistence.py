@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from .domain import json_default
@@ -85,6 +86,19 @@ class PaperStore:
     def count_market_bars_symbol(self, symbol: str) -> int:
         row = self.conn.execute("SELECT COUNT(*) FROM market_bars WHERE symbol=?", (symbol,)).fetchone()
         return int(row[0])
+
+    def recent_market_bars(self, symbol: str, limit: int = 100) -> list[Any]:
+        rows = self.conn.execute(
+            "SELECT payload FROM market_bars WHERE symbol=? ORDER BY timestamp DESC LIMIT ?",
+            (symbol, limit),
+        ).fetchall()
+        result = []
+        for row in reversed(rows):
+            item = json.loads(row[0])["bar"]
+            item["timestamp"] = datetime.fromisoformat(item["timestamp"])
+            from .domain import MarketBar
+            result.append(MarketBar(**item))
+        return result
 
     def transaction(self):
         return self.conn

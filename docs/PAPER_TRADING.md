@@ -57,8 +57,30 @@ available when `pandas-market-calendars==5.4.0` is installed.
 
 The current runtime includes a bounded Alpaca market-data polling loop for
 SPY and TLT. It persists completed 1-minute bars, deduplicates by provider/feed
-symbol/timestamp, reports freshness, and never enables a strategy from external
-data. Alpaca brokerage execution is not implemented.
+symbol/timestamp, and reports freshness. The `live_data_validation` strategy is
+the only externally-fed strategy and is explicitly `VALIDATION_ONLY`: it uses
+fixed 5/20 completed-bar SMAs on SPY, is long-only, allocates 1% of equity, and
+routes approved intents only to the internal paper broker. TLT remains
+market-data-only. Alpaca brokerage execution is not implemented.
+
+The validation strategy warms up on 20 contiguous completed one-minute bars,
+never fills on the signal bar, and suppresses new entries ten minutes before
+the scheduled NYSE close (including early-close sessions). Its state and bar
+watermark are persisted. Use the isolated dry run when exercising persisted
+recent bars without touching the operational account:
+
+```bash
+docker compose --profile paper run --rm paper-trader \
+  python scripts/paper/validation_dry_run.py \
+  --source /app/state/paper_trader/paper.db \
+  --output /app/results/paper_trader/validation_dry_run.json
+```
+
+Operational status identifies `market_data_provider=alpaca`, the selected
+feed (currently `IEX`), `execution_provider=internal_paper`, and
+`external_broker_orders_enabled=false`. The local-only kill switch is
+controlled with `POST /control/kill-switch` and a JSON body such as
+`{"active":true}`. LIVE mode and Alpaca brokerage execution are unavailable.
 
 ## Current operational host
 
