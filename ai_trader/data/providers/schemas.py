@@ -121,7 +121,7 @@ def normalize_distribution(raw: dict[str, Any], symbol: str, provider: str) -> C
         ex_date=_date(ex_date, "ex_date"),
         declaration_date=_optional_date(raw.get("declaration_date")),
         record_date=_optional_date(raw.get("record_date")),
-        payment_date=_optional_date(raw.get("payment_date")),
+        payment_date=_optional_date(raw.get("payment_date", raw.get("pay_date"))),
         cash_amount=_decimal(amount, "cash_amount"),
         currency=raw.get("currency"),
         provider=provider,

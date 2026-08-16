@@ -1,12 +1,12 @@
 # TLT Month-End Rebalance Research Design
 
-Status: **design only; not frozen; no backtest run**
+Status: **DATA_BLOCKED; design only; not frozen; no backtest run**
 
 This revision resolves the design choices that do not require strategy returns.
 The primary provider candidate is Polygon/Massive, the primary cutoff is
 `PRIOR_CLOSE`, and the primary early-close policy is to skip events whose full
-15:00–16:00 ET window is unavailable. Provider entitlement is still missing,
-so the source is not yet sufficiently validated for a freeze.
+15:00–16:00 ET window is unavailable. The available long-history source is not
+within the authorized acquisition budget, so the experiment is data-blocked.
 
 This profile is a separate research hypothesis. It does not modify or reopen
 the completed FX month-end experiment, whose branch and artifacts remain
@@ -78,11 +78,11 @@ not timestamp-proving. Those shortcuts must not be carried into this study.
 Polygon's official stock documentation describes consolidated US coverage,
 minute aggregates, UTC timestamps, and all-session segmentation. Its minute
 aggregate flat-file history is documented back to 2003-09-10, while TLT's
-instrument inception is 2002-07-30. The provider-level common floor is
-therefore **2003-09-10**, pending an authenticated instrument-level query for
-both TLT and SPY. No Polygon/Massive or Alpaca credential is present in this
-environment, so that query was not attempted and the primary provider is **not
-sufficiently validated**.
+instrument inception is 2002-07-30. The authenticated account used for this
+validation returned HTTP 403 for both TLT and SPY on 2003-09-10. Both symbols
+returned data on 2024-08-15 and 2026-08-14. Therefore the empirically verified
+common intraday start is **2024-08-15**, not 2003-09-10, and this account is not
+entitled to the proposed long history.
 
 Official references: [Polygon stock overview](https://polygon.io/docs/rest/stocks/overview),
 [Polygon minute aggregates](https://polygon.io/docs/flat-files/stocks/minute-aggregates/2009/03),
@@ -95,8 +95,8 @@ Official references: [Polygon stock overview](https://polygon.io/docs/rest/stock
 
 | Input | Source to investigate first | Smoke result | Intended use | Limitations |
 |---|---|---|---|---|
-| TLT | Polygon/Massive SIP minute aggregates | Provider history floor 2003-09-10; authenticated TLT instrument query pending | Bond leg and execution instrument | Requires an eligible plan/API key; actual first TLT bar, pagination, and raw response checksum still need validation |
-| SPY | Polygon/Massive SIP minute aggregates | Provider history floor 2003-09-10; authenticated SPY instrument query pending | Equity leg and execution benchmark | Same entitlement and instrument-level validation requirements |
+| TLT | Polygon/Massive SIP minute aggregates | Authenticated 1-minute samples verified from 2024-08-15 through 2026-08-14; 2003 probe returned 403 | Bond leg and execution instrument | Account entitlement does not expose the proposed long history |
+| SPY | Polygon/Massive SIP minute aggregates | Authenticated 1-minute samples verified from 2024-08-15 through 2026-08-14; 2003 probe returned 403 | Equity leg and execution benchmark | Account entitlement does not expose the proposed long history |
 
 The prior Yahoo smoke check remains useful only as daily symbol discovery:
 Yahoo reported TLT/IEF/SHY first trade date 2002-07-30 and SPY first trade date
@@ -105,6 +105,24 @@ intraday source because long-range requests returned HTTP 429 and historical
 5-minute requests returned HTTP 422. `auto_adjust=False` exposes raw and
 adjusted fields, but adjusted history is not safe as a point-in-time signal
 series without reconstructing distributions.
+
+### Authenticated API validation
+
+The direct Polygon/Massive adapter authenticated successfully using the runtime
+credential. On 2025-08-13, both symbols returned minute bars covering extended
+hours; after NYSE-calendar filtering, each had 390 regular-session bars from
+09:30 through 15:59 ET, including exact 15:00 and 15:55 bars. On the
+2025-11-28 early-close session, no 15:00 or 15:55 bars were present, so the
+predeclared calendar exclusion is required before execution-bar lookup. On
+2026-08-14, both symbols returned recent data.
+
+The aggregate endpoint is all-session by default; regular-session filtering is
+an explicit research-layer responsibility. A bounded 10-row request returned a
+continuation URL; the next page was ordered after the first page with no
+overlap. TLT returned 12 normalized 2025 distributions and SPY returned 4.
+TLT and SPY returned zero 2025 split records. The corporate-action endpoint
+uses query parameter `ticker`; the adapter now uses that documented shape and
+maps Polygon `pay_date` to normalized `payment_date`.
 
 ### Secondary candidates
 
@@ -256,25 +274,22 @@ observed TLT returns.
 
 ## F. Proposed development and untouched holdout
 
-Use the provider's documented minute-history floor, not the ETF inception,
-and exclude the partial first month before both instruments have validated data:
+Use the empirically verified common minute-history floor, not the ETF
+inception, and exclude the partial first month:
 
-- First complete usable month: 2003-10-01, assuming the authenticated
-  instrument check confirms the documented 2003-09-10 floor.
-- Development: 2003-10-01 through 2017-12-31.
-- Untouched holdout: 2018-01-01 through 2026-07-31 for the current complete
-  month boundary; if acquisition later validates August 2026, it remains in
-  the holdout without moving the boundary.
+- Empirically verified common intraday start: 2024-08-15.
+- First complete usable month: 2024-09-01.
+- Coverage-only proposal: development 2024-09-01 through 2025-12-31.
+- Coverage-only proposal: untouched holdout 2026-01-01 through 2026-07-31.
 
-This is approximately 171 potential monthly events in development and 103 in
+This is approximately 16 potential monthly events in development and 7 in
 holdout before calendar, missing-bar, and early-close exclusions. These are
-calendar-count estimates, not strategy trade counts.
+calendar-count estimates, not strategy trade counts, and are too small to
+support the originally intended multi-regime experiment.
 
-This gives development multiple rate and equity regimes, including the global
-financial-crisis aftermath and pre-2018 tightening episodes, while reserving a
-long holdout containing post-2018 monetary, pandemic, inflation, and rate-cycle
-conditions. The dates are selected from source coverage and sample size, not
-observed strategy performance. They are proposed, not frozen in this phase.
+The account-limited proposal does not provide the intended multi-regime
+development or substantial holdout. The dates are selected solely from source
+coverage and complete-month boundaries; they are not frozen.
 
 After freeze, no threshold, timing, price-adjustment policy, input universe,
 cost scenario, or calendar rule may be changed using holdout results. Poor
@@ -423,8 +438,18 @@ environment and validated against these calendar cases:
 - 2024-03-08 and 2024-03-11: regular 09:30–16:00 ET sessions with UTC offsets
   changing from -05:00 to -04:00.
 
-No provider API request was made because no Polygon/Massive or Alpaca
-credential exists in the environment.
+The authenticated Polygon/Massive API validation additionally confirmed:
+
+- TLT and SPY regular-session filtering on 2025-08-13: 390 bars each,
+  09:30–15:59 ET, with exact 15:00 and 15:55 bars.
+- TLT and SPY early-close behavior on 2025-11-28: no 15:00 or 15:55 bars.
+- TLT and SPY recent availability on 2024-08-15 and 2026-08-14.
+- TLT and SPY 2003-09-10 historical probes: HTTP 403 entitlement denial.
+- Actual pagination: 10-row page, continuation page, ordered and non-overlapping.
+- Corporate actions: 12 TLT distributions and 4 SPY distributions in 2025;
+  zero 2025 splits for both symbols.
+
+No full historical cache or strategy result was generated.
 
 ## K. Required code changes
 
@@ -457,11 +482,10 @@ or result-producing script is being added here.
 
 ## L. Risks and unresolved questions
 
-- Polygon/Massive is the best documented primary candidate, but no credential
-  is available for the required TLT/SPY instrument-level and corporate-action
-  smoke queries. It is therefore not yet validated.
-- The provider-level 2003-09-10 floor must be confirmed for both instruments,
-  including any symbol-history gaps, before the proposed event counts are used.
+- The authenticated account is limited to a common verified start of
+  2024-08-15; its access is insufficient for the proposed long-history study.
+- A higher-entitlement Massive plan or another reproducible source is required
+  before the 2003-based development partition can be retained.
 - The eventual adapter needs durable caching, retries, pagination, checksums,
   raw-response retention, and source metadata on Zeus.
 - Exchange calendars, early closes, and simultaneous SPY/TLT availability
@@ -489,9 +513,10 @@ Only the last classification may open a later ML/RL design. RL must never be
 used to rescue a failed deterministic result. Paper trading is outside this
 phase and no broker or live execution path is permitted.
 
-**Recommendation: DESIGN_REVISION_REQUIRED.** The primary provider candidate,
+**Recommendation: DATA_BLOCKED.** The primary provider candidate,
 `PRIOR_CLOSE` cutoff, point-in-time dividend rule, exact bars, calendar policy,
-and proposed partitions are now explicit. The experiment is not ready to freeze
-because authenticated Polygon/Massive TLT/SPY and corporate-action queries,
-raw-response checksums, and provider-specific timestamp/session validation are
-still outstanding.
+and proposed partitions are explicit. FirstRate publicly lists adequate TLT/SPY
+coverage, but its required historical archive price is not publicly exposed and
+cannot be approved under the $50 acquisition limit. No strategy result is
+claimed, and the experiment remains available for resumption if a suitable
+low-cost source becomes available.

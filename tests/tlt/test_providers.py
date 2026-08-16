@@ -36,7 +36,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(bar.symbol, "SPY")
 
     def test_distribution_normalization_preserves_nullable_dates(self):
-        item = schemas.normalize_distribution({"ex_date": "2024-01-10", "cash": "0.25", "payment_date": "2024-02-01"}, "TLT", "fixture")
+        item = schemas.normalize_distribution({"ex_date": "2024-01-10", "cash": "0.25", "pay_date": "2024-02-01"}, "TLT", "fixture")
         self.assertEqual(item.ex_date, date(2024, 1, 10))
         self.assertIsNone(item.declaration_date)
         self.assertEqual(item.cash_amount, Decimal("0.25"))

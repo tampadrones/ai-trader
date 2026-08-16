@@ -1,5 +1,5 @@
 {
-  "status": "design_only",
+  "status": "DATA_BLOCKED",
   "frozen": false,
   "experiment": "tlt_month_end_rebalance",
   "branch": "feature/tlt-month-end-rebalance",
@@ -12,15 +12,22 @@
     "primary_candidate": "polygon_massive_us_stocks_sip",
     "fallback_candidate": "alpaca_historical_sip",
     "provider_history_floor": "2003-09-10",
-    "instrument_level_validated": false,
-    "credential_present": false,
+    "empirically_verified_common_start": "2024-08-15",
+    "empirically_verified_latest": "2026-08-14",
+    "instrument_level_validated": true,
+    "credential_present": true,
+    "sip_entitlement": "unverified_for_account",
     "frequency": "1-minute locally resampled to 5-minute",
     "feed_scope": "consolidated SIP all US exchanges",
-    "timestamp_semantics": "UTC interval-start timestamp",
+    "timestamp_semantics": "UTC interval-start empirically verified",
+    "session_scope": "all-session aggregate; explicit NYSE regular-session filter required",
+    "regular_session_validation": "2025-08-13: 390 bars each, 09:30-15:59 America/New_York",
+    "early_close_validation": "2025-11-28: no 15:00 or 15:55 regular-session bars",
     "missing_interval_policy": "no fill; explicit missing-bar status",
-    "pagination": "provider pagination/next_url retained in raw-cache manifest",
+    "pagination": "empirically verified next_url ordering/no-overlap with bounded 10-row probe",
+    "corporate_actions": "2025: TLT 12 distributions, SPY 4 distributions, zero splits each",
     "adjustment_semantics": "execution raw; signal split-adjusted plus point-in-time distributions",
-    "empirical_validation": "not_performed_no_credentials"
+    "empirical_validation": "bounded_authenticated_validation_complete_no_full_download"
   },
   "signal": {
     "equity_symbol": "SPY",
@@ -50,10 +57,12 @@
     "early_close_policy": "skip_if_full_window_unavailable"
   },
   "proposed_partitions": {
-    "first_complete_usable_month": "2003-10-01",
-    "development": "2003-10-01_through_2017-12-31",
-    "holdout": "2018-01-01_through_2026-07-31",
-    "approximate_calendar_events": {"development": 171, "holdout": 103}
+    "first_complete_usable_month": "2024-09-01",
+    "development": "2024-09-01_through_2025-12-31",
+    "holdout": "2026-01-01_through_2026-07-31",
+    "approximate_calendar_events": {"development": 16, "holdout": 7},
+    "adequate_for_freeze": false,
+    "coverage_constraint": "account entitlement begins 2024-08-15; insufficient multi-regime history"
   },
   "cost_scenarios_bps_round_trip": [0, 1, 2, 5, 10],
   "random_seed": 42,
@@ -66,7 +75,7 @@
     "timezone_semantics": "America/New_York",
     "intraday_status": "historical_5m_not_validated",
     "long_range_status": "rate_limited_during_smoke",
-    "provider_validation_status": "blocked_without_polygon_or_alpaca_credentials"
+    "provider_validation_status": "authenticated_recent_window_only; long_history_entitlement_blocked"
   },
   "calendar": {
     "library_candidate": "pandas-market-calendars",
@@ -77,5 +86,6 @@
   },
   "semantics_tests": {"status": "passed", "test_count": 25, "scope": "data/calendar/timestamp/provider normalization only"},
   "promotion_gate": ["REJECTED", "INCONCLUSIVE", "SUPPORTED_FOR_FURTHER_RESEARCH"],
-  "recommendation": "DESIGN_REVISION_REQUIRED"
+  "recommendation": "DATA_BLOCKED",
+  "blocking_reason": "FirstRate coverage is documented but required archive price is unverified and acquisition is capped at 50 USD; no strategy run is authorized"
 }

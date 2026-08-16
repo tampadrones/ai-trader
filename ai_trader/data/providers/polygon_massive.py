@@ -69,11 +69,31 @@ class PolygonMassiveProvider:
     def get_distributions(self, symbol: str, start: date, end: date) -> tuple[CashDistribution, ...]:
         if not self._api_key:
             raise RuntimeError("credential_missing: Polygon/Massive API key is absent")
-        page = self._request(f"/v3/reference/dividends/{symbol}", {"limit": "1000", "sort": "ex_dividend_date"})
+        page = self._request(
+            "/v3/reference/dividends",
+            {
+                "ticker": symbol,
+                "ex_dividend_date.gte": start.isoformat(),
+                "ex_dividend_date.lte": end.isoformat(),
+                "limit": "1000",
+                "sort": "ex_dividend_date",
+                "order": "asc",
+            },
+        )
         return tuple(normalize_distribution(row, symbol, self.provider_name) for row in page.get("results", []))
 
     def get_splits(self, symbol: str, start: date, end: date) -> tuple[SplitEvent, ...]:
         if not self._api_key:
             raise RuntimeError("credential_missing: Polygon/Massive API key is absent")
-        page = self._request(f"/v3/reference/splits/{symbol}", {"limit": "1000", "sort": "execution_date"})
+        page = self._request(
+            "/v3/reference/splits",
+            {
+                "ticker": symbol,
+                "execution_date.gte": start.isoformat(),
+                "execution_date.lte": end.isoformat(),
+                "limit": "1000",
+                "sort": "execution_date",
+                "order": "asc",
+            },
+        )
         return tuple(normalize_split(row, symbol, self.provider_name) for row in page.get("results", []))
