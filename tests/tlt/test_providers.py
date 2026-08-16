@@ -94,23 +94,23 @@ class ProviderTests(unittest.TestCase):
     def test_alpaca_secret_file_is_supported_without_exposing_values(self):
         provider = load_module("tltproviders.alpaca_secret_file", "ai_trader/data/providers/alpaca.py")
         with tempfile.NamedTemporaryFile(mode="w", delete=True) as secret:
-            secret.write("key: fixture-key\nsecret: fixture-secret\nendpoint: https://paper-api.alpaca.markets\n")
+            secret.write("key: test-key\nsecret: test-secret\nendpoint: https://paper-api.alpaca.markets\n")
             secret.flush()
             candidate = provider.AlpacaProvider(secret_file=secret.name)
             status = candidate.status()
         self.assertTrue(status.authenticated)
         self.assertEqual(status.code, "ready")
-        self.assertNotIn("fixture", status.message)
+        self.assertNotIn("test-", status.message)
 
     def test_alpaca_http_errors_are_category_only(self):
         provider = load_module("tltproviders.alpaca_error", "ai_trader/data/providers/alpaca.py")
-        candidate = provider.AlpacaProvider(api_key="fixture-key", secret_key="fixture-secret")
+        candidate = provider.AlpacaProvider(api_key="test-key", secret_key="test-secret")
         module = sys.modules["tltproviders.alpaca_error"]
         module.get_json = lambda url, headers: (_ for _ in ()).throw(HTTPError(url, 403, "denied", {}, None))
         with self.assertRaises(module.AlpacaProviderError) as error:
             candidate._request("/bars", {})
         self.assertEqual(error.exception.category, "entitlement")
-        self.assertNotIn("fixture", str(error.exception))
+        self.assertNotIn("test-", str(error.exception))
 
 
 if __name__ == "__main__":
