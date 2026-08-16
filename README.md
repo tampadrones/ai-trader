@@ -265,3 +265,10 @@ If you find this project helpful, please give it a star !
 ## License
 
 This project is licensed under the GNU General Public License v3 (GPL-3.0). See the [LICENSE](LICENSE) file for details.
+## Paper trading runtime
+
+The `feature/functional-paper-trader` branch contains a paper-only operational
+runtime with deterministic replay, centralized risk checks, SQLite persistence,
+restart recovery, and a read-only health endpoint. See
+[`docs/PAPER_TRADING.md`](docs/PAPER_TRADING.md). It cannot send live broker
+orders.

@@ -9,14 +9,18 @@ import click
 import yaml
 
 from ai_trader.core.logging import get_logger
-from ai_trader.utils.backtest import (
-    add_analyzers,
-    add_portfolio_data,
-    add_sizer,
-    create_cerebro,
-    print_results,
-    run_backtest,
-)
+try:
+    from ai_trader.utils.backtest import (
+        add_analyzers,
+        add_portfolio_data,
+        add_sizer,
+        create_cerebro,
+        print_results,
+        run_backtest,
+    )
+except ImportError:  # paper-only installations do not need Backtrader
+    add_analyzers = add_portfolio_data = add_sizer = create_cerebro = None
+    print_results = run_backtest = None
 
 logger = get_logger(__name__)
 
@@ -568,6 +572,15 @@ def quick(
         print_output=True,
         plot=plot,
     )
+
+
+@cli.command("paper-replay")
+@click.option("--state", default="state/paper_trader/replay.db", show_default=True)
+@click.option("--report", default="results/paper_trader/replay_acceptance.json", show_default=True)
+def paper_replay(state: str, report: str):
+    """Run the deterministic paper-only smoke replay and persist its audit state."""
+    from scripts.paper.run_replay import run_replay
+    run_replay(state, report)
 
 
 def _load_strategy_class(class_path: str):

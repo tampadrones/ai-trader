@@ -6,6 +6,9 @@ __pycache__/
 _data/
 
 *.db
+state/paper_trader/
+results/paper_trader/
+logs/paper_trader/
 
 poetry.lock
 

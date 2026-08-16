@@ -1,4 +1,24 @@
 services:
+  paper-trader:
+    build: {context: ., dockerfile: Dockerfile.paper}
+    image: ai-trader-paper:local
+    profiles: [paper]
+    command: ["python", "-m", "ai_trader.paper_trading.server", "--mode", "PAPER", "--state", "/app/state/paper_trader/paper.db"]
+    ports: ["127.0.0.1:18090:8090"]
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+      - ./logs:/app/logs
+      - ./state:/app/state
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 2g
+    cpus: 1.0
   ai-trader-fx:
     build: {context: ., dockerfile: Dockerfile}
     image: ai-trader-fx:local

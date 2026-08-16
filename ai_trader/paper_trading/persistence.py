@@ -1,0 +1,48 @@
+"""Small transactional SQLite event/state store for the paper runtime."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+from .domain import json_default
+
+
+class PaperStore:
+    def __init__(self, path: str | Path) -> None:
+        self.path = str(path)
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.executescript("""
+        CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS processed (event_id TEXT PRIMARY KEY, processed_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS audit (event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL,
+                                          timestamp TEXT NOT NULL, payload TEXT NOT NULL);
+        """)
+        self.conn.commit()
+
+    def get_state(self, key: str) -> Any | None:
+        row = self.conn.execute("SELECT value FROM state WHERE key=?", (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def set_state(self, key: str, value: Any) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO state(key,value) VALUES (?,?)", (key, json.dumps(value, default=json_default)))
+
+    def is_processed(self, event_id: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM processed WHERE event_id=?", (event_id,)).fetchone() is not None
+
+    def save_event(self, event_id: str, event_type: str, timestamp: str, payload: Any) -> None:
+        self.conn.execute("INSERT OR IGNORE INTO audit VALUES (?,?,?,?)", (event_id, event_type, timestamp, json.dumps(payload, sort_keys=True, default=str)))
+
+    def mark_processed(self, event_id: str, timestamp: str) -> None:
+        self.conn.execute("INSERT OR IGNORE INTO processed VALUES (?,?)", (event_id, timestamp))
+
+    def transaction(self):
+        return self.conn
+
+    def close(self) -> None:
+        self.conn.close()

@@ -1,0 +1,23 @@
+mode: PAPER
+initial_cash: 100000.0
+state_path: state/paper_trader/paper.db
+strategy: smoke
+market_data: replay
+risk:
+  max_position_notional: 25000.0
+  max_position_percent_equity: 0.25
+  max_gross_exposure: 100000.0
+  max_net_exposure: 100000.0
+  max_order_notional: 25000.0
+  max_open_orders: 10
+  max_daily_loss: 2000.0
+  max_drawdown: 10000.0
+  max_trades_per_day: 100
+  allow_shorting: false
+  market_hours_only: false
+  stale_data_limit_seconds: 300
+  kill_switch: false
+execution:
+  spread_bps: 0.0
+  slippage_bps: 0.0
+  commission_bps: 0.0

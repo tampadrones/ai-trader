@@ -8,17 +8,23 @@ For more examples, see scripts/examples/ directory.
 
 __version__ = "0.3.0"
 
-# Import main utilities for convenience
-from ai_trader.utils.backtest import (
-    add_analyzers,
-    add_default_analyzers,
-    add_portfolio_data,
-    add_sizer,
-    add_stock_data,
-    create_cerebro,
-    print_results,
-    run_backtest,
-)
+# Keep the paper-only runtime importable in a minimal environment. The
+# Backtrader convenience exports remain available whenever the optional
+# backtesting dependencies are installed.
+try:
+    from ai_trader.utils.backtest import (
+        add_analyzers,
+        add_default_analyzers,
+        add_portfolio_data,
+        add_sizer,
+        add_stock_data,
+        create_cerebro,
+        print_results,
+        run_backtest,
+    )
+except ImportError:  # pragma: no cover - exercised in paper-only images
+    add_analyzers = add_default_analyzers = add_portfolio_data = None
+    add_sizer = add_stock_data = create_cerebro = print_results = run_backtest = None
 
 __all__ = [
     "run_backtest",
