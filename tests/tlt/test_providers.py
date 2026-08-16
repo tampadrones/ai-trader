@@ -4,6 +4,8 @@ import types
 import unittest
 from datetime import date, datetime, timezone
 from decimal import Decimal
+import tempfile
+from urllib.error import HTTPError
 from pathlib import Path
 
 
@@ -88,6 +90,27 @@ class ProviderTests(unittest.TestCase):
         candidate._request = lambda path, params: next(calls)
         rows = candidate.get_intraday("SPY", date(2023, 11, 14), date(2023, 11, 14))
         self.assertEqual(len(rows), 2)
+
+    def test_alpaca_secret_file_is_supported_without_exposing_values(self):
+        provider = load_module("tltproviders.alpaca_secret_file", "ai_trader/data/providers/alpaca.py")
+        with tempfile.NamedTemporaryFile(mode="w", delete=True) as secret:
+            secret.write("key: fixture-key\nsecret: fixture-secret\nendpoint: https://paper-api.alpaca.markets\n")
+            secret.flush()
+            candidate = provider.AlpacaProvider(secret_file=secret.name)
+            status = candidate.status()
+        self.assertTrue(status.authenticated)
+        self.assertEqual(status.code, "ready")
+        self.assertNotIn("fixture", status.message)
+
+    def test_alpaca_http_errors_are_category_only(self):
+        provider = load_module("tltproviders.alpaca_error", "ai_trader/data/providers/alpaca.py")
+        candidate = provider.AlpacaProvider(api_key="fixture-key", secret_key="fixture-secret")
+        module = sys.modules["tltproviders.alpaca_error"]
+        module.get_json = lambda url, headers: (_ for _ in ()).throw(HTTPError(url, 403, "denied", {}, None))
+        with self.assertRaises(module.AlpacaProviderError) as error:
+            candidate._request("/bars", {})
+        self.assertEqual(error.exception.category, "entitlement")
+        self.assertNotIn("fixture", str(error.exception))
 
 
 if __name__ == "__main__":

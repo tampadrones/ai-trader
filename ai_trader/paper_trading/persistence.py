@@ -25,6 +25,9 @@ class PaperStore:
         CREATE TABLE IF NOT EXISTS processed (event_id TEXT PRIMARY KEY, processed_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS audit (event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL,
                                           timestamp TEXT NOT NULL, payload TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS market_bars (event_id TEXT PRIMARY KEY, symbol TEXT NOT NULL,
+                                                timestamp TEXT NOT NULL, payload TEXT NOT NULL,
+                                                received_at TEXT NOT NULL);
         """)
         self.conn.commit()
 
@@ -54,6 +57,29 @@ class PaperStore:
     def integrity_check(self) -> str:
         row = self.conn.execute("PRAGMA integrity_check").fetchone()
         return str(row[0])
+
+    def save_market_bar(self, event_id: str, symbol: str, timestamp: str, payload: Any, received_at: str) -> bool:
+        cursor = self.conn.execute(
+            "INSERT OR IGNORE INTO market_bars(event_id,symbol,timestamp,payload,received_at) VALUES (?,?,?,?,?)",
+            (event_id, symbol, timestamp, json.dumps(payload, sort_keys=True, default=json_default), received_at),
+        )
+        self.conn.commit()
+        return cursor.rowcount == 1
+
+    def count_market_bars(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) FROM market_bars").fetchone()
+        return int(row[0])
+
+    def latest_market_bar(self, symbol: str) -> tuple[str, str] | None:
+        row = self.conn.execute(
+            "SELECT timestamp, received_at FROM market_bars WHERE symbol=? ORDER BY timestamp DESC LIMIT 1",
+            (symbol,),
+        ).fetchone()
+        return (str(row[0]), str(row[1])) if row else None
+
+    def count_market_bars_symbol(self, symbol: str) -> int:
+        row = self.conn.execute("SELECT COUNT(*) FROM market_bars WHERE symbol=?", (symbol,)).fetchone()
+        return int(row[0])
 
     def transaction(self):
         return self.conn

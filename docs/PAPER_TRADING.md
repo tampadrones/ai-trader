@@ -55,8 +55,10 @@ leaving state readable. Missing or malformed data must be rejected by the
 provider before it reaches a strategy. Calendar-aware market-hours checking is
 available when `pandas-market-calendars==5.4.0` is installed.
 
-The current MVP is not a live market daemon: a real-time feed adapter and
-session scheduler remain later work. No broker credentials are required.
+The current runtime includes a bounded Alpaca market-data polling loop for
+SPY and TLT. It persists completed 1-minute bars, deduplicates by provider/feed
+symbol/timestamp, reports freshness, and never enables a strategy from external
+data. Alpaca brokerage execution is not implemented.
 
 ## Current operational host
 
@@ -80,8 +82,8 @@ Its persistent directories are `state/`, `data/`, `results/`, `logs/`, and
 From the development host, deploy source while excluding runtime data:
 
 ```bash
-rsync -av --exclude='.git/' --exclude='data/' --exclude='results/' \
-  --exclude='logs/' --exclude='models/' --exclude='state/' \
+rsync -av --exclude='.git/' --exclude='/data/' --exclude='/results/' \
+  --exclude='/logs/' --exclude='/models/' --exclude='/state/' \
   --exclude='response.txt' --exclude='__pycache__/' ./ \
   node7:/mnt/storage/ai-trader/
 printf 'AI_TRADER_GIT_SHA=%s\n' "$(git rev-parse HEAD)" | \
@@ -97,6 +99,7 @@ ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper ps'
 ssh node7 'curl -fsS http://127.0.0.1:18090/health'
 ssh node7 'curl -fsS http://127.0.0.1:18090/status'
 ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper logs --tail=100 paper-trader'
+ssh node7 'curl -fsS http://127.0.0.1:18090/metrics'
 ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper restart paper-trader'
 ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper stop paper-trader'
 ```
@@ -110,3 +113,18 @@ ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper exec -T p
 Recovery consists of restoring a verified SQLite backup into
 `state/paper_trader/paper.db`, then restarting the service. Do not copy a
 running database's WAL or SHM files independently.
+
+### Alpaca secret handling
+
+The host-local secret source is `/home/apox/aitrader/alpaca-api.txt`. The
+deployment copies it to
+`/mnt/storage/ai-trader/config/secrets/alpaca-api.txt` with mode `0600` and
+bind-mounts it read-only at `/run/secrets/alpaca-api.txt`. The source and
+destination are not Git-tracked. Compose receives only the host path through
+the ignored `.env` file; API values are never placed in Compose, logs, status,
+or metrics.
+
+The current provider probe empirically selected the `IEX` market-data feed for
+both SPY and TLT. The runtime remains PAPER-only: external data is ingested and
+persisted, while the smoke strategy is `TEST_ONLY_DISABLED` and the internal
+paper broker receives no external-data orders.

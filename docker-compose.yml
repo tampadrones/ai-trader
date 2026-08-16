@@ -3,9 +3,10 @@ services:
     build: {context: ., dockerfile: Dockerfile.paper}
     image: ai-trader-paper:local
     profiles: [paper]
-    command: ["python", "-m", "ai_trader.paper_trading.server", "--mode", "PAPER", "--state", "/app/state/paper_trader/paper.db"]
+    command: ["python", "-m", "ai_trader.paper_trading.server", "--mode", "PAPER", "--market-data", "alpaca", "--state", "/app/state/paper_trader/paper.db"]
     environment:
       AI_TRADER_GIT_SHA: ${AI_TRADER_GIT_SHA:-unknown}
+      ALPACA_SECRET_FILE: /run/secrets/alpaca-api.txt
     ports: ["127.0.0.1:18090:8090"]
     volumes:
       - ./data:/app/data
@@ -13,7 +14,9 @@ services:
       - ./logs:/app/logs
       - ./state:/app/state
       - ./config:/app/config:ro
+      - ${ALPACA_HOST_SECRET_FILE:-/dev/null}:/run/secrets/alpaca-api.txt:ro
     restart: unless-stopped
+    stop_grace_period: 15s
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
       interval: 30s

@@ -45,6 +45,7 @@ MANIFEST
 *.spec
 
 .env
+/config/secrets/
 
 # Installer logs
 pip-log.txt

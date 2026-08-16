@@ -5,21 +5,57 @@ from __future__ import annotations
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import argparse
 import json
+import signal
+import threading
+import time
 
 from .engine import PaperTradingEngine
+from .market_runtime import AlpacaMarketRuntime
 
 
-def serve(state_path: str, host: str, port: int, mode: str) -> None:
+def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "alpaca") -> None:
     engine = PaperTradingEngine(state_path, mode=mode)
+    market_runtime = AlpacaMarketRuntime(engine.store) if mode == "PAPER" and market_data == "alpaca" else None
+    started_at = time.time()
+    httpd: ThreadingHTTPServer | None = None
+    stopping = threading.Event()
+
+    if market_runtime:
+        market_runtime.start()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
-            if self.path not in ("/health", "/status"):
+            if self.path not in ("/health", "/status", "/metrics"):
                 self.send_error(404)
                 return
-            body = json.dumps(engine.status(), sort_keys=True).encode()
+            if self.path == "/metrics":
+                snapshot = engine.status()
+                lines = [market_runtime.metrics() if market_runtime else "ai_trader_engine_up 1\n"]
+                lines.extend([
+                    f"ai_trader_strategy_evaluations {snapshot['audit_counts']['strategy_decisions']}",
+                    f"ai_trader_risk_decisions {snapshot['audit_counts']['risk_decisions']}",
+                    f"ai_trader_paper_orders {snapshot['audit_counts']['orders']}",
+                    f"ai_trader_paper_fills {snapshot['audit_counts']['fills']}",
+                    f"ai_trader_equity {snapshot['account']['equity']}",
+                ])
+                body = "\n".join(lines).encode()
+                content_type = "text/plain; version=0.0.4"
+            else:
+                body_data = engine.status()
+                body_data["lifecycle"] = market_runtime.lifecycle if market_runtime else "RUNNING"
+                body_data["uptime_seconds"] = round(time.time() - started_at, 3)
+                body_data["trading_enabled"] = False
+                body_data["safe_halt"] = False
+                body_data["strategy"] = {
+                    "enabled": [],
+                    "smoke_strategy": "TEST_ONLY_DISABLED",
+                    "last_evaluation": engine.last_strategy_evaluation,
+                }
+                body_data["provider"] = market_runtime.status() if market_runtime else {"provider": None, "connected": False}
+                body = json.dumps(body_data, sort_keys=True).encode()
+                content_type = "application/json"
             self.send_response(200)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -27,7 +63,26 @@ def serve(state_path: str, host: str, port: int, mode: str) -> None:
         def log_message(self, *_args):
             return
 
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    httpd = ThreadingHTTPServer((host, port), Handler)
+
+    def shutdown(_signum, _frame):
+        if stopping.is_set():
+            return
+        stopping.set()
+        if market_runtime:
+            market_runtime.stop()
+        engine.close()
+        if httpd:
+            threading.Thread(target=httpd.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
+    try:
+        httpd.serve_forever()
+    finally:
+        if market_runtime:
+            market_runtime.stop()
+        engine.close()
 
 
 if __name__ == "__main__":
@@ -36,5 +91,6 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--mode", choices=["PAPER", "REPLAY"], default="PAPER")
+    parser.add_argument("--market-data", choices=["alpaca", "none"], default="alpaca")
     args = parser.parse_args()
-    serve(args.state, args.host, args.port, args.mode)
+    serve(args.state, args.host, args.port, args.mode, args.market_data)
