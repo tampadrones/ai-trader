@@ -13,7 +13,10 @@ class PaperStore:
     def __init__(self, path: str | Path) -> None:
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(self.path)
+        # The read-only status server uses a threaded HTTP server.  SQLite
+        # access remains serialized by the engine's event loop, but the
+        # connection must be usable by the status thread as well.
+        self.conn = sqlite3.connect(self.path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
@@ -40,6 +43,17 @@ class PaperStore:
 
     def mark_processed(self, event_id: str, timestamp: str) -> None:
         self.conn.execute("INSERT OR IGNORE INTO processed VALUES (?,?)", (event_id, timestamp))
+
+    def count_events(self, event_type: str | None = None) -> int:
+        if event_type is None:
+            row = self.conn.execute("SELECT COUNT(*) FROM audit").fetchone()
+        else:
+            row = self.conn.execute("SELECT COUNT(*) FROM audit WHERE event_type=?", (event_type,)).fetchone()
+        return int(row[0])
+
+    def integrity_check(self) -> str:
+        row = self.conn.execute("PRAGMA integrity_check").fetchone()
+        return str(row[0])
 
     def transaction(self):
         return self.conn

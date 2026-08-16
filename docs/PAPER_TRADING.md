@@ -57,3 +57,56 @@ available when `pandas-market-calendars==5.4.0` is installed.
 
 The current MVP is not a live market daemon: a real-time feed adapter and
 session scheduler remain later work. No broker credentials are required.
+
+## Current operational host
+
+The current ai-trader paper runtime is hosted on `10.0.0.7` using the SSH
+alias `node7`. Historical FX research was run on Zeus (`10.0.0.5`); that
+historical provenance is intentionally unchanged and Zeus is not required for
+normal paper-runtime operation.
+
+The operational deployment root is:
+
+```text
+/mnt/storage/ai-trader
+```
+
+Its persistent directories are `state/`, `data/`, `results/`, `logs/`, and
+`config/`. The paper database is
+`/mnt/storage/ai-trader/state/paper_trader/paper.db`.
+
+### Deploy and operate on node7
+
+From the development host, deploy source while excluding runtime data:
+
+```bash
+rsync -av --exclude='.git/' --exclude='data/' --exclude='results/' \
+  --exclude='logs/' --exclude='models/' --exclude='state/' \
+  --exclude='response.txt' --exclude='__pycache__/' ./ \
+  node7:/mnt/storage/ai-trader/
+printf 'AI_TRADER_GIT_SHA=%s\n' "$(git rev-parse HEAD)" | \
+  ssh node7 'cat > /mnt/storage/ai-trader/.env'
+ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper build paper-trader'
+ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper up -d paper-trader'
+```
+
+Useful operational commands:
+
+```bash
+ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper ps'
+ssh node7 'curl -fsS http://127.0.0.1:18090/health'
+ssh node7 'curl -fsS http://127.0.0.1:18090/status'
+ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper logs --tail=100 paper-trader'
+ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper restart paper-trader'
+ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper stop paper-trader'
+```
+
+Back up the SQLite state before maintenance without copying live WAL/SHM files:
+
+```bash
+ssh node7 'cd /mnt/storage/ai-trader && docker compose --profile paper exec -T paper-trader python -c "import sqlite3; src=sqlite3.connect(\"/app/state/paper_trader/paper.db\", uri=False); dst=sqlite3.connect(\"/app/state/paper_trader/paper.db.backup\"); src.backup(dst); dst.close(); src.close()"'
+```
+
+Recovery consists of restoring a verified SQLite backup into
+`state/paper_trader/paper.db`, then restarting the service. Do not copy a
+running database's WAL or SHM files independently.

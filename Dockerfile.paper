@@ -5,5 +5,6 @@ RUN pip install --no-cache-dir -r requirements-paper.txt
 COPY ai_trader ./ai_trader
 COPY scripts ./scripts
 COPY config ./config
+COPY tests ./tests
 ENV PYTHONPATH=/app PYTHONUNBUFFERED=1
 CMD ["python", "-m", "ai_trader.paper_trading.server", "--state", "/app/state/paper_trader/paper.db"]

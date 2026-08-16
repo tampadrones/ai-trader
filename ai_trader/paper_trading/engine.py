@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 from .accounting import PortfolioLedger
 from .broker import PaperBroker
@@ -94,10 +95,19 @@ class PaperTradingEngine:
         return {
             "status": "RUNNING",
             "mode": self.mode,
+            "live_enabled": False,
+            "runtime_version": os.getenv("AI_TRADER_GIT_SHA", "unknown"),
+            "database_health": self.store.integrity_check(),
             "kill_switch": self.ledger.account.kill_switch or self.risk.config.kill_switch,
             "account": asdict(self.ledger.account),
             "positions": {k: asdict(v) for k, v in self.ledger.positions.items()},
             "open_orders": len(self.broker.open_orders),
+            "audit_counts": {
+                "orders": self.store.count_events("order"),
+                "fills": self.store.count_events("fill"),
+                "strategy_decisions": self.store.count_events("strategy_decision"),
+                "risk_decisions": self.store.count_events("risk_decision"),
+            },
             "last_market_data": self.last_bar,
             "last_strategy_evaluation": self.last_strategy_evaluation,
             "last_error": self.last_error,
