@@ -19,6 +19,8 @@ def test_completed_bars_are_persisted_once(tmp_path):
     assert runtime.bars_received == 2
     assert runtime.bars_deduplicated == 1
     assert store.count_market_bars() == 1
+    event_id = store.conn.execute("SELECT event_id FROM market_bars").fetchone()[0]
+    assert event_id.startswith("bar:alpaca:iex:SPY:1m:")
     store.close()
 
 

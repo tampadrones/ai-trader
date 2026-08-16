@@ -59,6 +59,11 @@ class PaperStore:
         return str(row[0])
 
     def save_market_bar(self, event_id: str, symbol: str, timestamp: str, payload: Any, received_at: str) -> bool:
+        # Older paper-runtime caches used the replay event ID.  Treat that
+        # legacy form as the same natural bar identity during migration.
+        legacy_id = f"bar:{symbol}:{timestamp}"
+        if event_id != legacy_id and self.conn.execute("SELECT 1 FROM market_bars WHERE event_id=?", (legacy_id,)).fetchone():
+            return False
         cursor = self.conn.execute(
             "INSERT OR IGNORE INTO market_bars(event_id,symbol,timestamp,payload,received_at) VALUES (?,?,?,?,?)",
             (event_id, symbol, timestamp, json.dumps(payload, sort_keys=True, default=json_default), received_at),

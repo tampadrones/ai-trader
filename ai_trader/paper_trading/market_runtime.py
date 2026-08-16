@@ -158,8 +158,9 @@ class AlpacaMarketRuntime:
             close=float(normalized.close),
             volume=float(normalized.volume or 0),
         )
+        event_id = f"bar:{normalized.provider}:{(normalized.feed or self.provider.feed).lower()}:{bar.symbol}:1m:{bar.timestamp.isoformat()}"
         inserted = self.store.save_market_bar(
-            bar.event_id,
+            event_id,
             bar.symbol,
             bar.timestamp.isoformat(),
             {"bar": asdict(bar), "provider": normalized.provider, "feed": normalized.feed, "interval": normalized.interval},
