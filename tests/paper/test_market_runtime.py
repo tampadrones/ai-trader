@@ -33,6 +33,11 @@ def test_incomplete_bar_is_not_persisted(tmp_path):
     store.close()
 
 
+def test_strategy_session_gate_excludes_extended_hours():
+    assert not AlpacaMarketRuntime._is_regular_session(datetime(2026, 8, 17, 12, 26, tzinfo=timezone.utc))
+    assert AlpacaMarketRuntime._is_regular_session(datetime(2026, 8, 17, 13, 30, tzinfo=timezone.utc))
+
+
 def test_runtime_status_has_independent_symbols_and_no_secret_fields(tmp_path):
     store = PaperStore(tmp_path / "market.db")
     runtime = AlpacaMarketRuntime(store)

@@ -92,7 +92,10 @@ class AlpacaProvider:
             if page_token:
                 params["page_token"] = page_token
             page = self._request(f"/v2/stocks/{symbol}/bars", params)
-            rows.extend(normalize_alpaca_bar(row, symbol) for row in page.get("bars", []))
+            rows.extend(
+                normalize_alpaca_bar(row, symbol, feed=(feed or self.feed))
+                for row in page.get("bars", [])
+            )
             next_token = page.get("next_page_token")
             if not next_token:
                 break

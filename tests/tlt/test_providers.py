@@ -37,6 +37,10 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(bar.timestamp_utc.tzinfo, timezone.utc)
         self.assertEqual(bar.symbol, "SPY")
 
+    def test_alpaca_selected_feed_is_preserved(self):
+        bar = schemas.normalize_alpaca_bar({"t": "2024-01-02T14:30:00Z", "o": 100, "h": 101, "l": 99, "c": 100, "v": 12}, "SPY", feed="iex")
+        self.assertEqual(bar.feed, "iex")
+
     def test_distribution_normalization_preserves_nullable_dates(self):
         item = schemas.normalize_distribution({"ex_date": "2024-01-10", "cash": "0.25", "pay_date": "2024-02-01"}, "TLT", "fixture")
         self.assertEqual(item.ex_date, date(2024, 1, 10))

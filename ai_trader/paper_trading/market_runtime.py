@@ -39,6 +39,7 @@ class AlpacaMarketRuntime:
             if self.strategy_watermark:
                 cutoff = datetime.fromisoformat(self.strategy_watermark)
             bootstrap = self.store.recent_market_bars(self.strategy.symbol, self.strategy.slow_period)
+            bootstrap = [bar for bar in bootstrap if self._is_regular_session(bar.timestamp)]
             if cutoff is not None:
                 bootstrap = [bar for bar in bootstrap if bar.timestamp <= cutoff]
             self.strategy.bootstrap(bootstrap)
@@ -193,7 +194,8 @@ class AlpacaMarketRuntime:
             else:
                 self.bars_deduplicated += 1
         should_process = inserted or not self.store.is_processed(event_id)
-        if should_process and self.strategy is not None and self.engine is not None and bar.symbol == self.strategy.symbol:
+        if (should_process and self.strategy is not None and self.engine is not None
+                and bar.symbol == self.strategy.symbol and self._is_regular_session(bar.timestamp)):
             if self.strategy_watermark is None or bar.timestamp > datetime.fromisoformat(self.strategy_watermark):
                 self.engine.process_bar(
                     bar,
@@ -216,6 +218,21 @@ class AlpacaMarketRuntime:
                 return False
             close = schedule.iloc[0]["market_close"].to_pydatetime()
             return timestamp >= close - timedelta(minutes=10)
+        except Exception:
+            return False
+
+    @staticmethod
+    def _is_regular_session(timestamp: datetime) -> bool:
+        try:
+            import pandas_market_calendars as mcal
+            schedule = mcal.get_calendar("NYSE").schedule(
+                start_date=timestamp.date(), end_date=timestamp.date())
+            if schedule.empty:
+                return False
+            row = schedule.iloc[0]
+            open_at = row["market_open"].to_pydatetime()
+            close_at = row["market_close"].to_pydatetime()
+            return open_at <= timestamp < close_at
         except Exception:
             return False
 
