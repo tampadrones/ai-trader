@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from dataclasses import replace
 from datetime import datetime, timezone
+import hashlib
 import os
 from pathlib import Path
 from .accounting import PortfolioLedger
@@ -12,13 +14,15 @@ from .domain import Account, MarketBar, Order, OrderIntent, OrderStatus, OrderTy
 from .persistence import PaperStore
 from .risk import RiskConfig, RiskEngine
 from .strategies import Strategy
+from .dual import DualPaperExecutor
 
 
 class PaperTradingEngine:
     def __init__(self, state_path: str | Path, initial_cash: float = 100_000.0,
                  risk_config: RiskConfig | None = None, spread_bps: float = 0.0,
                  slippage_bps: float = 0.0, commission_bps: float = 0.0,
-                 mode: str = "REPLAY") -> None:
+                 mode: str = "REPLAY", execution_mode: str = "INTERNAL_PAPER",
+                 alpaca_broker=None) -> None:
         if mode not in {"REPLAY", "PAPER"}:
             raise ValueError("LIVE mode is deliberately unavailable in the paper runtime")
         self.mode = mode
@@ -35,6 +39,10 @@ class PaperTradingEngine:
         saved_risk = self.store.get_state("risk_state") or {}
         self.risk.trades_today = saved_risk.get("trades_today", 0)
         self.broker = PaperBroker(self.ledger, spread_bps, slippage_bps, commission_bps)
+        self.execution_mode = execution_mode
+        self.dual = DualPaperExecutor(
+            self.store, alpaca_broker,
+            enabled=mode == "PAPER" and execution_mode == "DUAL_PAPER")
         for saved_order in self.store.get_state("open_orders") or []:
             intent_data = saved_order["intent"]
             intent_data["side"] = Side(intent_data["side"])
@@ -44,7 +52,8 @@ class PaperTradingEngine:
             intent = OrderIntent(**intent_data)
             order = Order(saved_order["order_id"], intent, OrderStatus(saved_order["status"]),
                           rejection_reason=saved_order.get("rejection_reason"),
-                          filled_quantity=saved_order.get("filled_quantity", 0.0))
+                          filled_quantity=saved_order.get("filled_quantity", 0.0),
+                          execution_correlation_id=saved_order.get("execution_correlation_id"))
             self.broker.open_orders[order.order_id] = order
         self.risk.open_orders = len(self.broker.open_orders)
         self.last_error: str | None = self.store.get_state("last_error")
@@ -88,24 +97,40 @@ class PaperTradingEngine:
         if self.store.is_processed(event_key):
             return False
         try:
+            self.dual.reconcile_pending()
+            open_orders_before_fill = dict(self.broker.open_orders)
             fills = self.broker.on_bar(bar)
             self.risk.open_orders = len(self.broker.open_orders)
             for fill in fills:
                 self.store.update_order_audit_status(fill.order_id, "FILLED", fill.quantity, fill.timestamp.isoformat())
+                filled_order = open_orders_before_fill.get(fill.order_id)
+                self.dual.record_internal_fill(fill, filled_order.execution_correlation_id if filled_order else None)
                 self._persist(fill.fill_id, "fill", fill.timestamp, asdict(fill), strategy)
             self.ledger.mark_to_market({bar.symbol: bar.close})
             decision, intent = strategy.on_bar(bar, index, self._strategy_context(context))
             self.last_strategy_evaluation = decision.decision_id
+            if intent is not None:
+                correlation_id = self._correlation_id(intent, bar)
+                intent = replace(intent, execution_correlation_id=correlation_id,
+                                 metadata={**intent.metadata, "execution_correlation_id": correlation_id})
+                decision = replace(decision, intent_id=intent.intent_id,
+                                   execution_correlation_id=correlation_id)
             self._persist(decision.decision_id, "strategy_decision", bar.timestamp, asdict(decision), strategy)
             if intent is not None:
                 risk_decision = self.risk.evaluate(intent, bar, self.ledger)
+                risk_decision = replace(risk_decision, execution_correlation_id=intent.execution_correlation_id)
                 self._persist(risk_decision.decision_id, "risk_decision", bar.timestamp, asdict(risk_decision), strategy)
+                self.dual.create_logical(intent.execution_correlation_id, intent, bar,
+                                         risk_decision.approved, risk_decision.reason)
                 if risk_decision.approved:
-                    order = Order(new_id("order"), intent)
+                    order = Order(new_id("order"), intent,
+                                  execution_correlation_id=intent.execution_correlation_id)
                     self.broker.submit(order, bar)
                     self.risk.open_orders += 1
                     self.risk.trades_today += 1
                     self._persist(order.order_id, "order", bar.timestamp, asdict(order), strategy)
+                    self.dual.record_internal_order(intent.execution_correlation_id, order)
+                    self.dual.route_external(intent.execution_correlation_id, intent, bar)
             self.last_bar = event_key
             with self.store.transaction():
                 self.store.mark_processed(event_key, bar.timestamp.isoformat())
@@ -123,6 +148,11 @@ class PaperTradingEngine:
             self.store.conn.commit()
             raise
 
+    @staticmethod
+    def _correlation_id(intent: OrderIntent, bar: MarketBar) -> str:
+        raw = f"{intent.strategy_id}|{intent.symbol}|{intent.side.value}|{bar.timestamp.isoformat()}"
+        return "exec-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+
     def set_kill_switch(self, active: bool) -> None:
         self.ledger.account.kill_switch = bool(active)
         self.store.set_state("ledger", self.ledger.as_dict())
@@ -132,6 +162,7 @@ class PaperTradingEngine:
         return {
             "status": "RUNNING",
             "mode": self.mode,
+            "execution_mode": self.execution_mode,
             "live_enabled": False,
             "runtime_version": os.getenv("AI_TRADER_GIT_SHA", "unknown"),
             "database_health": self.store.integrity_check(),
@@ -148,6 +179,7 @@ class PaperTradingEngine:
             "last_market_data": self.last_bar,
             "last_strategy_evaluation": self.last_strategy_evaluation,
             "last_error": self.last_error,
+            "dual": self.dual.status(),
         }
 
     def close(self) -> None:

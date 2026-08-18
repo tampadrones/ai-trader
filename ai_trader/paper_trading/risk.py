@@ -6,6 +6,7 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta, timezone
 from .accounting import PortfolioLedger
 from .domain import MarketBar, OrderIntent, RiskDecision, new_id
+from .session_calendar import CalendarUnavailable, is_regular_session
 
 
 @dataclass
@@ -48,17 +49,9 @@ class RiskEngine:
             return reject("RISK_KILL_SWITCH")
         if c.market_hours_only:
             try:
-                import pandas_market_calendars as mcal
-                import pandas as pd
-                schedule = mcal.get_calendar("NYSE").schedule(
-                    start_date=bar.timestamp.date(), end_date=bar.timestamp.date())
-                if schedule.empty:
+                if not is_regular_session(bar.timestamp):
                     return reject("RISK_MARKET_CLOSED")
-                open_at = schedule.iloc[0]["market_open"].to_pydatetime()
-                close_at = schedule.iloc[0]["market_close"].to_pydatetime()
-                if not (open_at <= bar.timestamp <= close_at):
-                    return reject("RISK_MARKET_CLOSED")
-            except ImportError:
+            except CalendarUnavailable:
                 return reject("RISK_CALENDAR_UNAVAILABLE")
         if c.symbol_allowlist is not None and intent.symbol not in c.symbol_allowlist:
             return reject("RISK_SYMBOL_NOT_ALLOWED")

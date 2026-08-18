@@ -1,9 +1,4 @@
-"""Fail-closed, read-only Alpaca PAPER Trading API client.
-
-This module intentionally has no order-submission method yet.  Brokerage
-access is enabled only when the configured root is exactly the HTTPS Alpaca
-paper host with a ``/v2`` path prefix.
-"""
+"""Fail-closed Alpaca PAPER Trading API client."""
 
 from __future__ import annotations
 

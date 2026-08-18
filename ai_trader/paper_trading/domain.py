@@ -96,6 +96,7 @@ class OrderIntent:
     order_type: OrderType = OrderType.MARKET
     limit_price: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    execution_correlation_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "timestamp", ensure_utc(self.timestamp))
@@ -113,6 +114,7 @@ class Order:
     filled_at: datetime | None = None
     rejection_reason: str | None = None
     filled_quantity: float = 0.0
+    execution_correlation_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -196,6 +198,7 @@ class RiskDecision:
     approved: bool
     reason: str
     limits: dict[str, Any] = field(default_factory=dict)
+    execution_correlation_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -208,6 +211,7 @@ class StrategyDecision:
     reason: str
     intent_id: str | None = None
     market_inputs: dict[str, Any] = field(default_factory=dict)
+    execution_correlation_id: str | None = None
 
 
 def new_id(prefix: str) -> str:

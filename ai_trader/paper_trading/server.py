@@ -8,6 +8,7 @@ import json
 import signal
 import threading
 import time
+import os
 
 from .engine import PaperTradingEngine
 from .alpaca_broker import AlpacaBrokerError, AlpacaBrokerSafetyError, AlpacaPaperBroker
@@ -38,7 +39,14 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
         )
     else:
         risk_config = None
-    engine = PaperTradingEngine(state_path, mode=mode, risk_config=risk_config)
+    execution_mode = os.getenv("EXECUTION_MODE", "INTERNAL_PAPER").upper()
+    if execution_mode not in {"INTERNAL_PAPER", "DUAL_PAPER"}:
+        raise ValueError("LIVE execution mode is unavailable")
+    external_switch = (
+        execution_mode == "DUAL_PAPER"
+        and os.getenv("ALPACA_PAPER_EXECUTION_ENABLED", "false").lower() == "true"
+        and os.getenv("ALPACA_PAPER_DRY_RUN", "true").lower() != "true"
+    )
     brokerage = None
     brokerage_status = {
         "provider": "alpaca",
@@ -46,7 +54,7 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
         "endpoint_verified": False,
         "authenticated": False,
         "account_status": "UNKNOWN",
-        "execution_enabled": False,
+        "execution_enabled": external_switch,
     }
     try:
         brokerage = AlpacaPaperBroker()
@@ -56,10 +64,13 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
             "authenticated": True,
             "account_status": preflight.get("account_status", "UNKNOWN"),
             "trading_blocked": preflight.get("trading_blocked"),
-            "execution_enabled": False,
+            "execution_enabled": external_switch,
         })
     except (AlpacaBrokerSafetyError, AlpacaBrokerError):
         brokerage = None
+    engine = PaperTradingEngine(
+        state_path, mode=mode, risk_config=risk_config,
+        execution_mode=execution_mode, alpaca_broker=brokerage)
     market_runtime = (AlpacaMarketRuntime(
         engine.store, engine=engine, strategy=validation_strategy)
         if mode == "PAPER" and market_data == "alpaca" else None)
@@ -94,17 +105,31 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 body_data["trading_enabled"] = bool(
                     market_runtime and market_runtime.strategy and not body_data["kill_switch"]
                 )
-                body_data["safe_halt"] = False
+                body_data["safe_halt"] = engine.dual.safe_halt
                 body_data["market_data_provider"] = "alpaca" if market_runtime else None
                 body_data["market_data_feed"] = market_runtime.feed if market_runtime else None
-                body_data["execution_provider"] = "internal_paper"
-                body_data["external_broker_orders_enabled"] = False
+                body_data["execution_provider"] = "internal_paper+alpaca_paper" if engine.dual.enabled else "internal_paper"
+                body_data["external_broker_orders_enabled"] = bool(engine.dual.enabled)
                 body_data["brokerage"] = dict(brokerage_status)
                 body_data["strategy"] = (market_runtime.strategy.status() if market_runtime and market_runtime.strategy else {
                     "enabled": [], "smoke_strategy": "TEST_ONLY_DISABLED",
                     "last_evaluation": engine.last_strategy_evaluation,
                 })
                 body_data["provider"] = market_runtime.status() if market_runtime else {"provider": None, "connected": False}
+                dual_status = body_data["dual"]
+                dual_status["internal"].update({
+                    "enabled": True,
+                    "position": body_data["positions"].get("SPY", {"quantity": 0.0}),
+                    "open_orders": body_data["open_orders"],
+                })
+                dual_status["alpaca_paper"].update({
+                    "endpoint_verified": brokerage_status["endpoint_verified"],
+                    "authenticated": brokerage_status["authenticated"],
+                    "position": {"symbol": "SPY", "quantity": engine.dual.strategy_owned_quantity},
+                    "open_orders": sum(1 for item in engine.dual.external_orders.values()
+                                       if item.get("status") not in {"FILLED", "CANCELLED", "REJECTED", "EXPIRED"}),
+                    "safe_halt": engine.dual.safe_halt,
+                })
                 body = json.dumps(body_data, sort_keys=True).encode()
                 content_type = "application/json"
             self.send_response(200)

@@ -14,6 +14,7 @@ from ai_trader.data.providers.schemas import IntradayBar
 
 from .domain import MarketBar
 from .persistence import PaperStore
+from .session_calendar import flatten_due, is_regular_session, market_is_open
 
 
 def _now() -> datetime:
@@ -211,28 +212,14 @@ class AlpacaMarketRuntime:
     def _flatten_due(timestamp: datetime) -> bool:
         """Flatten ten minutes before each session's scheduled close."""
         try:
-            import pandas_market_calendars as mcal
-            schedule = mcal.get_calendar("NYSE").schedule(
-                start_date=timestamp.date(), end_date=timestamp.date())
-            if schedule.empty:
-                return False
-            close = schedule.iloc[0]["market_close"].to_pydatetime()
-            return timestamp >= close - timedelta(minutes=10)
+            return flatten_due(timestamp)
         except Exception:
             return False
 
     @staticmethod
     def _is_regular_session(timestamp: datetime) -> bool:
         try:
-            import pandas_market_calendars as mcal
-            schedule = mcal.get_calendar("NYSE").schedule(
-                start_date=timestamp.date(), end_date=timestamp.date())
-            if schedule.empty:
-                return False
-            row = schedule.iloc[0]
-            open_at = row["market_open"].to_pydatetime()
-            close_at = row["market_close"].to_pydatetime()
-            return open_at <= timestamp < close_at
+            return is_regular_session(timestamp)
         except Exception:
             return False
 
@@ -252,13 +239,7 @@ class AlpacaMarketRuntime:
     @staticmethod
     def _market_is_open() -> bool:
         try:
-            import pandas_market_calendars as mcal
-            now = _now()
-            schedule = mcal.get_calendar("NYSE").schedule(start_date=now.date(), end_date=now.date())
-            if schedule.empty:
-                return False
-            row = schedule.iloc[0]
-            return row["market_open"].to_pydatetime() <= now <= row["market_close"].to_pydatetime()
+            return market_is_open()
         except Exception:
             return False
 

@@ -9,20 +9,13 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pandas_market_calendars as mcal
-
 from ai_trader.paper_trading.alpaca_broker import AlpacaBrokerError, AlpacaPaperBroker
 from ai_trader.paper_trading.broker_validation import ValidationOrderStore
+from ai_trader.paper_trading.session_calendar import is_regular_session
 
 
 def regular_session_open() -> bool:
-    now = datetime.now(timezone.utc)
-    schedule = mcal.get_calendar("NYSE").schedule(start_date=now.date(), end_date=now.date())
-    if schedule.empty:
-        return False
-    opened = schedule.iloc[0]["market_open"].to_pydatetime()
-    closed = schedule.iloc[0]["market_close"].to_pydatetime()
-    return opened <= now < closed
+    return is_regular_session(datetime.now(timezone.utc))
 
 
 def main() -> int:
