@@ -1,10 +1,21 @@
 import pytest
 
 from ai_trader.paper_trading.alpaca_broker import (
+    AlpacaBrokerError,
     AlpacaBrokerSafetyError,
     AlpacaPaperBroker,
     validate_paper_base_url,
 )
+
+
+def test_missing_client_order_id_is_an_idempotency_miss():
+    broker = AlpacaPaperBroker(api_key="key", secret_key="secret", api_root="https://paper-api.alpaca.markets")
+
+    def missing(*_args, **_kwargs):
+        raise AlpacaBrokerError("not_found", "HTTP 404")
+
+    broker._request = missing
+    assert broker.get_order_by_client_order_id("aitrader-bv-missing-buy") is None
 
 
 def test_paper_root_is_normalized_without_double_v2():

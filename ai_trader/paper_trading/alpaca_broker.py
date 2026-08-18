@@ -93,7 +93,10 @@ class AlpacaPaperBroker:
             with self._opener.open(request, timeout=15) as response:
                 return json.load(response)
         except HTTPError as exc:
-            category = "authentication" if exc.code in {401, 403} else "http_error"
+            if exc.code == 404:
+                category = "not_found"
+            else:
+                category = "authentication" if exc.code in {401, 403} else "http_error"
             raise AlpacaBrokerError(category, f"Alpaca PAPER broker request failed with HTTP {exc.code}") from None
         except (URLError, TimeoutError):
             raise AlpacaBrokerError("network", "Alpaca PAPER broker request failed") from None
@@ -114,7 +117,14 @@ class AlpacaPaperBroker:
         return self._request(f"/orders/{order_id}")  # type: ignore[return-value]
 
     def get_order_by_client_order_id(self, client_order_id: str) -> dict | None:
-        rows = self._request("/orders:by_client_order_id", {"client_order_id": client_order_id})
+        try:
+            rows = self._request("/orders:by_client_order_id", {"client_order_id": client_order_id})
+        except AlpacaBrokerError as exc:
+            # Alpaca returns 404 when the client ID has not been seen.  That
+            # is the expected result of the pre-submit idempotency lookup.
+            if exc.category == "not_found":
+                return None
+            raise
         if isinstance(rows, dict) and rows.get("id"):
             return rows
         if isinstance(rows, list):
