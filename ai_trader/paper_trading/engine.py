@@ -15,6 +15,7 @@ from .persistence import PaperStore
 from .risk import RiskConfig, RiskEngine
 from .strategies import Strategy
 from .dual import DualPaperExecutor
+from .session_calendar import trading_session_date
 
 
 class PaperTradingEngine:
@@ -38,6 +39,7 @@ class PaperTradingEngine:
         self.risk = RiskEngine(risk_config or RiskConfig())
         saved_risk = self.store.get_state("risk_state") or {}
         self.risk.trades_today = saved_risk.get("trades_today", 0)
+        self.risk_session_date = saved_risk.get("session_date")
         self.broker = PaperBroker(self.ledger, spread_bps, slippage_bps, commission_bps)
         self.execution_mode = execution_mode
         self.dual = DualPaperExecutor(
@@ -83,7 +85,7 @@ class PaperTradingEngine:
             self.store.set_state("last_bar", self.last_bar)
             self.store.set_state("last_strategy_evaluation", self.last_strategy_evaluation)
             self.store.set_state("open_orders", self.broker.state())
-            self.store.set_state("risk_state", {"trades_today": self.risk.trades_today})
+            self.store.set_state("risk_state", self._risk_state())
             if strategy is not None and hasattr(strategy, "state"):
                 self.store.set_state("strategy_state", strategy.state())
 
@@ -97,6 +99,7 @@ class PaperTradingEngine:
         if self.store.is_processed(event_key):
             return False
         try:
+            self._sync_risk_session(bar.timestamp)
             self.dual.reconcile_pending()
             open_orders_before_fill = dict(self.broker.open_orders)
             fills = self.broker.on_bar(bar)
@@ -138,7 +141,7 @@ class PaperTradingEngine:
                 self.store.set_state("last_bar", self.last_bar)
                 self.store.set_state("last_strategy_evaluation", self.last_strategy_evaluation)
                 self.store.set_state("open_orders", self.broker.state())
-                self.store.set_state("risk_state", {"trades_today": self.risk.trades_today})
+                self.store.set_state("risk_state", self._risk_state())
                 if hasattr(strategy, "state"):
                     self.store.set_state("strategy_state", strategy.state())
             return True
@@ -152,6 +155,21 @@ class PaperTradingEngine:
     def _correlation_id(intent: OrderIntent, bar: MarketBar) -> str:
         raw = f"{intent.strategy_id}|{intent.symbol}|{intent.side.value}|{bar.timestamp.isoformat()}"
         return "exec-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+    def _risk_state(self) -> dict:
+        return {"trades_today": self.risk.trades_today,
+                "session_date": self.risk_session_date}
+
+    def _sync_risk_session(self, timestamp: datetime) -> None:
+        session_date = trading_session_date(timestamp).isoformat()
+        # A missing session date is an old-format state.  Its scalar counter
+        # cannot safely be attributed to the current session, so reconstruct
+        # the current session as empty without altering audit history.
+        if self.risk_session_date != session_date:
+            self.risk.trades_today = 0
+            self.risk_session_date = session_date
+            self.store.set_state("risk_state", self._risk_state())
+            self.store.conn.commit()
 
     def set_kill_switch(self, active: bool) -> None:
         self.ledger.account.kill_switch = bool(active)

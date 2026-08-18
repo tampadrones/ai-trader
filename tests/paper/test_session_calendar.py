@@ -6,6 +6,7 @@ from ai_trader.paper_trading.session_calendar import (
     flatten_due,
     is_regular_session,
     session_for_date,
+    trading_session_date,
 )
 
 
@@ -42,3 +43,12 @@ def test_dst_changes_utc_open_without_changing_regular_local_session():
 def test_naive_timestamp_is_rejected():
     with pytest.raises(ValueError, match="timezone-aware"):
         is_regular_session(datetime(2026, 8, 17, 13, 30))
+
+
+def test_session_date_uses_new_york_not_utc_boundary():
+    assert trading_session_date(utc(2026, 8, 18, 23, 59)).isoformat() == "2026-08-18"
+    assert trading_session_date(utc(2026, 8, 19, 0, 1)).isoformat() == "2026-08-18"
+
+
+def test_weekend_to_monday_gets_new_session_date():
+    assert trading_session_date(utc(2026, 8, 17, 13, 30)).isoformat() == "2026-08-17"

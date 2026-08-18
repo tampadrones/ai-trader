@@ -86,6 +86,46 @@ def test_pending_order_survives_restart(tmp_path):
     restarted.close()
 
 
+def test_daily_trade_counter_resets_between_sessions_and_excludes_rejected_intents(tmp_path):
+    start = datetime(2026, 8, 17, 13, 30, tzinfo=timezone.utc)
+    day_one = MarketBar("X", start, 10, 11, 9, 10, 10)
+    day_two = MarketBar("X", datetime(2026, 8, 18, 13, 30, tzinfo=timezone.utc),
+                        10, 11, 9, 10, 10)
+    state = tmp_path / "daily.db"
+    config = RiskConfig(max_trades_per_day=1, max_open_orders=10, stale_data_limit_seconds=-1)
+    engine = PaperTradingEngine(state, risk_config=config)
+    engine.process_bar(day_one, SmokeStrategy("X", 1))
+    assert engine.risk.trades_today == 1
+    engine.close()
+
+    restarted = PaperTradingEngine(state, risk_config=config)
+    restarted.process_bar(day_two, SmokeStrategy("X", 1))
+    assert restarted.risk.trades_today == 1
+    assert restarted.store.get_state("risk_state")["session_date"] == "2026-08-18"
+    restarted.close()
+
+    rejected = PaperTradingEngine(tmp_path / "rejected.db",
+                                  risk_config=RiskConfig(max_trades_per_day=0,
+                                                         stale_data_limit_seconds=-1))
+    rejected.process_bar(day_one, SmokeStrategy("X", 1))
+    assert rejected.risk.trades_today == 0
+    assert rejected.store.count_events("order") == 0
+    rejected.close()
+
+
+def test_daily_trade_counter_reconstructs_same_session_after_restart(tmp_path):
+    start = datetime(2026, 8, 17, 13, 30, tzinfo=timezone.utc)
+    state = tmp_path / "restart-daily.db"
+    config = RiskConfig(max_trades_per_day=10, max_open_orders=10, stale_data_limit_seconds=-1)
+    engine = PaperTradingEngine(state, risk_config=config)
+    engine.process_bar(MarketBar("X", start, 10, 11, 9, 10, 10), SmokeStrategy("X", 1))
+    engine.close()
+    restarted = PaperTradingEngine(state, risk_config=config)
+    assert restarted.risk.trades_today == 1
+    assert restarted.risk_session_date == "2026-08-17"
+    restarted.close()
+
+
 def test_duplicate_bars_are_rejected():
     timestamp = datetime(2026, 1, 2, tzinfo=timezone.utc)
     bar = MarketBar("X", timestamp, 1, 2, 0.5, 1.5, 1)

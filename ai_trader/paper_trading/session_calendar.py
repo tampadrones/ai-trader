@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+
+NEW_YORK = ZoneInfo("America/New_York")
 
 
 class CalendarUnavailable(RuntimeError):
@@ -43,15 +47,23 @@ def session_for_date(session_date: date) -> SessionWindow | None:
 
 
 def session_for_timestamp(timestamp: datetime) -> SessionWindow | None:
-    """Return the NYSE session containing the timestamp's calendar date."""
-    normalized = _as_utc(timestamp)
-    return session_for_date(normalized.date())
+    """Return the NYSE session for the timestamp's New York trading date."""
+    return session_for_date(trading_session_date(timestamp))
+
+
+def trading_session_date(timestamp: datetime) -> date:
+    """Return the intended session date in America/New_York.
+
+    Daily risk accounting is keyed to this date, never to process lifetime,
+    UTC date, or the date of the last persisted counter value.
+    """
+    return _as_utc(timestamp).astimezone(NEW_YORK).date()
 
 
 def is_regular_session(timestamp: datetime) -> bool:
     """Return true only during the half-open [open, close) regular session."""
     normalized = _as_utc(timestamp)
-    session = session_for_date(normalized.date())
+    session = session_for_date(trading_session_date(timestamp))
     return bool(session and session.market_open <= normalized < session.market_close)
 
 
