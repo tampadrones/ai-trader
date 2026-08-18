@@ -66,6 +66,7 @@ def test_validation_submission_is_idempotent(tmp_path):
     second = broker.submit_validation_order(store=store, correlation_id="broker-validation-test", side="BUY", quantity="1")
     assert first[0] == second[0]
     assert len(submitted) == 1
+    assert submitted[0]["side"] == "buy"
 
 
 def test_validation_submission_recovers_timeout_by_client_lookup(tmp_path):

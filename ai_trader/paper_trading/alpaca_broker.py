@@ -156,6 +156,9 @@ class AlpacaPaperBroker:
     def submit_validation_order(self, *, store, correlation_id: str, side: str,
                                 quantity: str) -> tuple[str, dict]:
         """Submit once, recovering ambiguous POSTs by client-order lookup."""
+        side = side.upper()
+        if side not in {"BUY", "SELL"}:
+            raise ValueError("validation broker supports BUY and SELL only")
         client_order_id = self.validation_client_order_id(correlation_id, side)
         local = store.get_by_client_order_id(client_order_id)
         if local and local.get("broker_order_id"):
@@ -170,7 +173,7 @@ class AlpacaPaperBroker:
             return client_order_id, existing
         store.save(client_order_id, {"status": "SUBMITTING", "client_order_id": client_order_id})
         try:
-            order = self.submit_market_order(symbol="SPY", side=side, quantity=quantity, client_order_id=client_order_id)
+            order = self.submit_market_order(symbol="SPY", side=side.lower(), quantity=quantity, client_order_id=client_order_id)
         except AlpacaBrokerError as exc:
             if exc.category not in {"network", "timeout"}:
                 store.save(client_order_id, {"status": "REJECTED", "client_order_id": client_order_id})
