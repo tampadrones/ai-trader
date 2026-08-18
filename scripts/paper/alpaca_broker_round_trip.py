@@ -43,7 +43,7 @@ def main() -> int:
             "account_status": preflight["account_status"],
             "spy_position_count": len(preflight["spy_positions"]),
             "spy_open_order_count": len(preflight["spy_open_orders"]),
-            "asset_active": bool(asset.get("active")),
+            "asset_active": bool(asset.get("active", str(asset.get("status", "")).lower() == "active")),
             "asset_tradable": bool(asset.get("tradable")),
             "fractionable": bool(asset.get("fractionable")),
             "selected_quantity": quantity,

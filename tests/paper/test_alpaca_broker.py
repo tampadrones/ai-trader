@@ -30,6 +30,11 @@ def test_validation_order_request_is_market_day_order_without_extended_hours():
     }})]
 
 
+def test_asset_status_active_is_normalized():
+    broker = AlpacaPaperBroker(api_key="key", secret_key="secret", api_root="https://paper-api.alpaca.markets")
+    assert broker.validation_quantity({"status": "active", "tradable": True, "fractionable": False}) == "1"
+
+
 def test_client_order_id_is_deterministic_and_bounded():
     first = AlpacaPaperBroker.validation_client_order_id("broker-validation-abc", "BUY")
     second = AlpacaPaperBroker.validation_client_order_id("broker-validation-abc", "BUY")

@@ -184,7 +184,8 @@ class AlpacaPaperBroker:
         self._request(f"/orders/{order_id}", method="DELETE")
 
     def validation_quantity(self, asset: dict) -> str:
-        if not asset.get("active") or not asset.get("tradable"):
+        active = asset.get("active", str(asset.get("status", "")).lower() == "active")
+        if not active or not asset.get("tradable"):
             raise AlpacaBrokerError("asset_unavailable", "SPY is not active and tradable")
         minimum = asset.get("min_order_size") or asset.get("min_trade_increment")
         if asset.get("fractionable") and minimum:
