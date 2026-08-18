@@ -10,6 +10,7 @@ import threading
 import time
 
 from .engine import PaperTradingEngine
+from .alpaca_broker import AlpacaBrokerError, AlpacaBrokerSafetyError, AlpacaPaperBroker
 from .market_runtime import AlpacaMarketRuntime
 from .risk import RiskConfig
 from .strategies import LiveDataValidationStrategy
@@ -38,6 +39,27 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
     else:
         risk_config = None
     engine = PaperTradingEngine(state_path, mode=mode, risk_config=risk_config)
+    brokerage = None
+    brokerage_status = {
+        "provider": "alpaca",
+        "environment": "PAPER",
+        "endpoint_verified": False,
+        "authenticated": False,
+        "account_status": "UNKNOWN",
+        "execution_enabled": False,
+    }
+    try:
+        brokerage = AlpacaPaperBroker()
+        preflight = brokerage.read_only_preflight()
+        brokerage_status.update({
+            "endpoint_verified": True,
+            "authenticated": True,
+            "account_status": preflight.get("account_status", "UNKNOWN"),
+            "trading_blocked": preflight.get("trading_blocked"),
+            "execution_enabled": False,
+        })
+    except (AlpacaBrokerSafetyError, AlpacaBrokerError):
+        brokerage = None
     market_runtime = (AlpacaMarketRuntime(
         engine.store, engine=engine, strategy=validation_strategy)
         if mode == "PAPER" and market_data == "alpaca" else None)
@@ -77,6 +99,7 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 body_data["market_data_feed"] = market_runtime.feed if market_runtime else None
                 body_data["execution_provider"] = "internal_paper"
                 body_data["external_broker_orders_enabled"] = False
+                body_data["brokerage"] = dict(brokerage_status)
                 body_data["strategy"] = (market_runtime.strategy.status() if market_runtime and market_runtime.strategy else {
                     "enabled": [], "smoke_strategy": "TEST_ONLY_DISABLED",
                     "last_evaluation": engine.last_strategy_evaluation,

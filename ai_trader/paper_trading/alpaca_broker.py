@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from ai_trader.data.providers.alpaca import _read_secret_file
 
@@ -31,19 +31,27 @@ class AlpacaBrokerError(RuntimeError):
         self.category = category
 
 
-def validate_paper_root(root: str) -> str:
-    """Return a normalized PAPER API root or fail closed."""
+def validate_paper_base_url(base_url: str) -> str:
+    """Return a normalized PAPER Trading API v2 root or fail closed."""
 
-    parsed = urlsplit(root.strip().rstrip("/"))
+    parsed = urlsplit(base_url.strip().rstrip("/"))
     if parsed.scheme != "https":
         raise AlpacaBrokerSafetyError("BROKER_EXECUTION_DISABLED")
     if parsed.hostname in LIVE_HOSTS or parsed.hostname != PAPER_HOST:
         raise AlpacaBrokerSafetyError("BROKER_EXECUTION_DISABLED")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise AlpacaBrokerSafetyError("BROKER_EXECUTION_DISABLED")
-    if parsed.path != "/v2":
+    if parsed.path not in {"", "/"}:
         raise AlpacaBrokerSafetyError("BROKER_EXECUTION_DISABLED")
     return f"https://{PAPER_HOST}/v2"
+
+
+class _SafeRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: N802
+        parsed = urlsplit(newurl)
+        if parsed.scheme != "https" or parsed.hostname != PAPER_HOST:
+            raise AlpacaBrokerSafetyError("BROKER_EXECUTION_DISABLED")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 class AlpacaPaperBroker:
@@ -55,10 +63,12 @@ class AlpacaPaperBroker:
         values = _read_secret_file(path)
         self.api_key = api_key or os.getenv("ALPACA_API_KEY") or values.get("apca_api_key_id") or values.get("api_key") or values.get("key")
         self.secret_key = secret_key or os.getenv("ALPACA_SECRET_KEY") or values.get("apca_api_secret_key") or values.get("api_secret") or values.get("secret")
-        configured_root = api_root or os.getenv("ALPACA_BROKER_API_ROOT")
-        if not configured_root:
+        configured_base = api_root or os.getenv("ALPACA_BROKER_BASE_URL")
+        if not configured_base:
             raise AlpacaBrokerSafetyError("BROKER_EXECUTION_DISABLED")
-        self.api_root = validate_paper_root(configured_root)
+        self.api_root = validate_paper_base_url(configured_base)
+        self.base_url = f"https://{PAPER_HOST}"
+        self._opener = build_opener(_SafeRedirectHandler())
 
     @property
     def endpoint_classification(self) -> str:
@@ -76,7 +86,7 @@ class AlpacaPaperBroker:
             method="GET",
         )
         try:
-            with urlopen(request, timeout=15) as response:  # nosec B310: validated HTTPS PAPER host
+            with self._opener.open(request, timeout=15) as response:
                 return json.load(response)
         except HTTPError as exc:
             category = "authentication" if exc.code in {401, 403} else "http_error"
@@ -102,6 +112,8 @@ class AlpacaPaperBroker:
         return {
             "endpoint": self.api_root,
             "environment": "PAPER",
+            "endpoint_verified": True,
+            "authenticated": True,
             "account_status": account.get("status", "UNKNOWN"),
             "trading_blocked": account.get("trading_blocked"),
             "equity_available": account.get("equity") is not None,
