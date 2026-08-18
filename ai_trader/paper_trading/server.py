@@ -96,6 +96,14 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                     f"ai_trader_paper_fills {snapshot['audit_counts']['fills']}",
                     f"ai_trader_equity {snapshot['account']['equity']}",
                 ])
+                dual_metrics = snapshot["dual"]["metrics"]
+                for metric in (
+                    "logical_orders", "internal_orders", "alpaca_orders", "internal_fills",
+                    "alpaca_fills", "reconciliation_matches", "reconciliation_mismatches",
+                    "external_safe_halts", "duplicate_prevention_events",
+                    "external_submission_unknown",
+                ):
+                    lines.append(f"ai_trader_dual_{metric} {dual_metrics[metric]}")
                 body = "\n".join(lines).encode()
                 content_type = "text/plain; version=0.0.4"
             else:
