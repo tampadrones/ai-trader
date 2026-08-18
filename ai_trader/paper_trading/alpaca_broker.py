@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlencode
@@ -74,7 +75,8 @@ class AlpacaPaperBroker:
     def endpoint_classification(self) -> str:
         return "PAPER"
 
-    def _request(self, resource: str, params: dict[str, str] | None = None) -> object:
+    def _request(self, resource: str, params: dict[str, str] | None = None,
+                 *, method: str = "GET", body: dict | None = None) -> object:
         if not self.api_key or not self.secret_key:
             raise AlpacaBrokerError("authentication", "Alpaca brokerage credentials are incomplete")
         if not resource.startswith("/") or resource.startswith("/v2/"):
@@ -83,8 +85,10 @@ class AlpacaPaperBroker:
         request = Request(
             f"{self.api_root}{resource}{query}",
             headers={"APCA-API-KEY-ID": self.api_key, "APCA-API-SECRET-KEY": self.secret_key},
-            method="GET",
+            data=json.dumps(body).encode() if body is not None else None,
+            method=method,
         )
+        request.add_header("Content-Type", "application/json")
         try:
             with self._opener.open(request, timeout=15) as response:
                 return json.load(response)
@@ -102,6 +106,90 @@ class AlpacaPaperBroker:
 
     def get_open_orders(self) -> list[dict]:
         return self._request("/orders", {"status": "open"})  # type: ignore[return-value]
+
+    def get_asset(self, symbol: str) -> dict:
+        return self._request(f"/assets/{symbol}")  # type: ignore[return-value]
+
+    def get_order(self, order_id: str) -> dict:
+        return self._request(f"/orders/{order_id}")  # type: ignore[return-value]
+
+    def get_order_by_client_order_id(self, client_order_id: str) -> dict | None:
+        rows = self._request("/orders:by_client_order_id", {"client_order_id": client_order_id})
+        if isinstance(rows, dict) and rows.get("id"):
+            return rows
+        if isinstance(rows, list):
+            return rows[0] if rows else None
+        return None
+
+    @staticmethod
+    def validation_client_order_id(correlation_id: str, side: str) -> str:
+        safe = "".join(ch for ch in correlation_id.lower() if ch.isalnum() or ch == "-")
+        value = f"aitrader-bv-{safe}-{side.lower()}"
+        return value[:48]
+
+    def submit_market_order(self, *, symbol: str, side: str, quantity: str,
+                            client_order_id: str) -> dict:
+        if side not in {"buy", "sell"}:
+            raise ValueError("validation broker supports buy and sell only")
+        if not client_order_id or len(client_order_id) > 48:
+            raise ValueError("invalid Alpaca client order ID")
+        return self._request("/orders", method="POST", body={
+            "symbol": symbol,
+            "qty": quantity,
+            "side": side,
+            "type": "market",
+            "time_in_force": "day",
+            "extended_hours": False,
+            "client_order_id": client_order_id,
+        })  # type: ignore[return-value]
+
+    def submit_validation_order(self, *, store, correlation_id: str, side: str,
+                                quantity: str) -> tuple[str, dict]:
+        """Submit once, recovering ambiguous POSTs by client-order lookup."""
+        client_order_id = self.validation_client_order_id(correlation_id, side)
+        local = store.get_by_client_order_id(client_order_id)
+        if local and local.get("broker_order_id"):
+            return client_order_id, self.get_order(local["broker_order_id"])
+        existing = self.get_order_by_client_order_id(client_order_id)
+        if existing:
+            store.save(client_order_id, {
+                "broker_order_id": existing.get("id"),
+                "status": existing.get("status", "UNKNOWN"),
+                "client_order_id": client_order_id,
+            })
+            return client_order_id, existing
+        store.save(client_order_id, {"status": "SUBMITTING", "client_order_id": client_order_id})
+        try:
+            order = self.submit_market_order(symbol="SPY", side=side, quantity=quantity, client_order_id=client_order_id)
+        except AlpacaBrokerError as exc:
+            if exc.category not in {"network", "timeout"}:
+                store.save(client_order_id, {"status": "REJECTED", "client_order_id": client_order_id})
+                raise
+            recovered = self.get_order_by_client_order_id(client_order_id)
+            if recovered:
+                order = recovered
+            else:
+                store.save(client_order_id, {"status": "UNKNOWN", "client_order_id": client_order_id})
+                raise
+        state = {
+            "broker_order_id": order.get("id"),
+            "status": order.get("status", "UNKNOWN"),
+            "client_order_id": client_order_id,
+            "requested_quantity": quantity,
+        }
+        store.save(client_order_id, state)
+        return client_order_id, order
+
+    def cancel_order(self, order_id: str) -> None:
+        self._request(f"/orders/{order_id}", method="DELETE")
+
+    def validation_quantity(self, asset: dict) -> str:
+        if not asset.get("active") or not asset.get("tradable"):
+            raise AlpacaBrokerError("asset_unavailable", "SPY is not active and tradable")
+        minimum = asset.get("min_order_size") or asset.get("min_trade_increment")
+        if asset.get("fractionable") and minimum:
+            return str(minimum)
+        return "1"
 
     def read_only_preflight(self) -> dict:
         account = self.get_account()
