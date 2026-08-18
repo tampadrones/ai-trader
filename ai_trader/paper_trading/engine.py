@@ -91,6 +91,7 @@ class PaperTradingEngine:
             fills = self.broker.on_bar(bar)
             self.risk.open_orders = len(self.broker.open_orders)
             for fill in fills:
+                self.store.update_order_audit_status(fill.order_id, "FILLED", fill.quantity, fill.timestamp.isoformat())
                 self._persist(fill.fill_id, "fill", fill.timestamp, asdict(fill), strategy)
             self.ledger.mark_to_market({bar.symbol: bar.close})
             decision, intent = strategy.on_bar(bar, index, self._strategy_context(context))

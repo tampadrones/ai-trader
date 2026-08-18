@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -28,8 +29,20 @@ class PaperStore:
                                           timestamp TEXT NOT NULL, payload TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS market_bars (event_id TEXT PRIMARY KEY, symbol TEXT NOT NULL,
                                                 timestamp TEXT NOT NULL, payload TEXT NOT NULL,
-                                                received_at TEXT NOT NULL);
+                                                received_at TEXT NOT NULL, canonical_key TEXT);
+        CREATE TABLE IF NOT EXISTS paper_migrations (
+            migration_id TEXT PRIMARY KEY, applied_at TEXT NOT NULL, details TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS market_bar_migrations (
+            migration_id TEXT NOT NULL, canonical_key TEXT NOT NULL,
+            kept_event_id TEXT NOT NULL, removed_event_ids TEXT NOT NULL,
+            details TEXT NOT NULL, migrated_at TEXT NOT NULL,
+            PRIMARY KEY (migration_id, canonical_key)
+        );
         """)
+        columns = {row[1] for row in self.conn.execute("PRAGMA table_info(market_bars)")}
+        if "canonical_key" not in columns:
+            self.conn.execute("ALTER TABLE market_bars ADD COLUMN canonical_key TEXT")
         self.conn.commit()
 
     def get_state(self, key: str) -> Any | None:
@@ -65,9 +78,30 @@ class PaperStore:
         legacy_id = f"bar:{symbol}:{timestamp}"
         if event_id != legacy_id and self.conn.execute("SELECT 1 FROM market_bars WHERE event_id=?", (legacy_id,)).fetchone():
             return False
+        encoded = json.dumps(payload, sort_keys=True, default=json_default)
+        bar = payload.get("bar", payload) if isinstance(payload, dict) else {}
+        provider = str(payload.get("provider", "unknown")).lower() if isinstance(payload, dict) else "unknown"
+        interval = str(payload.get("interval", "1m")).lower() if isinstance(payload, dict) else "1m"
+        canonical_key = f"{provider}|{symbol}|{interval}|{timestamp}"
+        existing = self.conn.execute(
+            "SELECT event_id,payload FROM market_bars WHERE canonical_key=?", (canonical_key,)
+        ).fetchone()
+        if existing is not None:
+            existing_payload = json.loads(existing["payload"])
+            existing_bar = existing_payload.get("bar", existing_payload)
+            fields = ("open", "high", "low", "close", "volume")
+            for field in fields:
+                try:
+                    same = math.isclose(float(existing_bar.get(field)), float(bar.get(field)), rel_tol=0.0, abs_tol=1e-12)
+                except (TypeError, ValueError):
+                    same = existing_bar.get(field) == bar.get(field)
+                if not same:
+                    raise ValueError(f"conflicting canonical market bar: {canonical_key}")
+            self.conn.commit()
+            return False
         cursor = self.conn.execute(
-            "INSERT OR IGNORE INTO market_bars(event_id,symbol,timestamp,payload,received_at) VALUES (?,?,?,?,?)",
-            (event_id, symbol, timestamp, json.dumps(payload, sort_keys=True, default=json_default), received_at),
+            "INSERT INTO market_bars(event_id,symbol,timestamp,payload,received_at,canonical_key) VALUES (?,?,?,?,?,?)",
+            (event_id, symbol, timestamp, encoded, received_at, canonical_key),
         )
         self.conn.commit()
         return cursor.rowcount == 1
@@ -86,6 +120,25 @@ class PaperStore:
     def count_market_bars_symbol(self, symbol: str) -> int:
         row = self.conn.execute("SELECT COUNT(*) FROM market_bars WHERE symbol=?", (symbol,)).fetchone()
         return int(row[0])
+
+    def update_order_audit_status(self, order_id: str, status: str, filled_quantity: float, timestamp: str) -> None:
+        rows = self.conn.execute("SELECT event_id,payload FROM audit WHERE event_type='order'").fetchall()
+        for row in rows:
+            payload = json.loads(row["payload"])
+            if payload.get("order_id") != order_id:
+                continue
+            previous = payload.get("status")
+            payload["status"] = status
+            payload["filled_quantity"] = filled_quantity
+            history = payload.setdefault("lifecycle_history", [])
+            if not history or history[-1].get("status") != status:
+                history.append({"status": status, "timestamp": timestamp, "source": "paper_fill"})
+            self.conn.execute("UPDATE audit SET payload=? WHERE event_id=?", (json.dumps(payload, sort_keys=True), row["event_id"]))
+            status_event_id = f"{order_id}:status:{status}:{timestamp}"
+            self.save_event(status_event_id, "order_status", timestamp, {
+                "order_id": order_id, "from": previous, "to": status, "source": "paper_fill",
+            })
+            return
 
     def recent_market_bars(self, symbol: str, limit: int = 100) -> list[Any]:
         rows = self.conn.execute(

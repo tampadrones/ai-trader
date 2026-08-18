@@ -65,6 +65,8 @@ def test_replay_next_bar_fill_and_restart_idempotency(tmp_path):
     restarted.run(bars, SmokeStrategy("X", 10))
     assert restored["account"] == restarted.status()["account"]
     assert len(list(restarted.store.conn.execute("SELECT * FROM audit WHERE event_type='fill'"))) == 2
+    assert all(row[0] == "FILLED" for row in restarted.store.conn.execute(
+        "SELECT json_extract(payload, '$.status') FROM audit WHERE event_type='order'"))
     restarted.close()
 
 
