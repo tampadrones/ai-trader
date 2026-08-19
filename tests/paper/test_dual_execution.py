@@ -67,6 +67,8 @@ def test_one_approved_logical_order_fans_out_once_to_both_paper_backends(tmp_pat
     assert all(item["alpaca"]["client_order_id"] for item in logical)
     assert logical[0]["correlation_id"] != logical[1]["correlation_id"]
     assert engine.risk.trades_today == 2
+    assert engine.dual.metrics_state["alpaca_orders"] == 2
+    assert engine.dual.metrics_state["alpaca_fills"] == 2
     assert engine.status()["audit_counts"]["strategy_decisions"] == 4
     engine.close()
 

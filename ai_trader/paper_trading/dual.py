@@ -52,6 +52,18 @@ class DualPaperExecutor:
             "reconciliation_mismatches": 0, "external_safe_halts": 0,
             "duplicate_prevention_events": 0, "external_submission_unknown": 0,
         }
+        # Reconstruct externally submitted/fill metrics from durable order
+        # state so a crash after the SUBMITTING placeholder cannot leave the
+        # observability counters permanently understated.
+        self.metrics_state["alpaca_orders"] = max(
+            self.metrics_state["alpaca_orders"],
+            sum(1 for item in self.external_orders.values()
+                if item.get("status") not in {None, "UNKNOWN", "SUBMITTING"}),
+        )
+        self.metrics_state["alpaca_fills"] = max(
+            self.metrics_state["alpaca_fills"],
+            sum(1 for item in self.external_orders.values() if item.get("status") == "FILLED"),
+        )
         self._startup_reconciled = False
 
     @property
@@ -210,8 +222,13 @@ class DualPaperExecutor:
         record["alpaca"] = state
         if normalized in TERMINAL_EXTERNAL:
             record["status"] = normalized
-        self.metrics_state["alpaca_orders"] += int(prior is None and normalized != "UNKNOWN")
-        self.metrics_state["alpaca_fills"] += int(prior is None and normalized == "FILLED")
+        prior_status = prior.get("status") if prior else None
+        self.metrics_state["alpaca_orders"] += int(
+            normalized != "UNKNOWN" and prior_status in {None, "UNKNOWN", "SUBMITTING"}
+        )
+        self.metrics_state["alpaca_fills"] += int(
+            normalized == "FILLED" and prior_status != "FILLED"
+        )
         if normalized == "FILLED":
             if intent.side is Side.BUY:
                 self.strategy_owned_quantity = float(order.get("filled_qty") or intent.quantity)
