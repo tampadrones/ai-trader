@@ -4,7 +4,7 @@
 
 - Date: 2026-08-19.
 - Regular session: 09:30–16:00 ET; session was open during observation.
-- Deployed Git SHA: `145a8d4`.
+- Deployed Git SHA: `9dcaee8`.
 - Runtime: `DUAL_PAPER`; LIVE disabled.
 - Strategy: `live_data_validation`, `VALIDATION_ONLY`, SPY, completed 1-minute Alpaca IEX bars, SMA 5/20, long/flat, existing 1% sizing.
 
@@ -51,11 +51,12 @@
 - Unmatched internal: 0.
 - Unmatched Alpaca: 0.
 - Duplicate external submissions: 0.
+- Durable execution metrics: logical 1, internal orders 1, internal fills 1, Alpaca orders 1, Alpaca fills 1.
 - Price difference: `-$0.37`, `-4.802388 bps` (Alpaca minus internal).
 - Fill-time difference: `113.758382 seconds`.
 - Both terminal states: FILLED.
 
-The precision reconciliation defect found during this session was fixed in `145a8d4`, covered by regression test, deployed without resubmitting the existing Alpaca order, and verified as matched.
+The precision reconciliation defect and durable broker-metric undercount found during this session were fixed in `145a8d4` and `9dcaee8`, covered by regression tests, deployed without resubmitting the existing Alpaca order, and verified as matched.
 
 ## Flat-by-close
 
