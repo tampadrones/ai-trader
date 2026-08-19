@@ -108,3 +108,26 @@ def test_restart_reconciles_client_ids_without_replaying_strategy_execution(tmp_
     assert after["dual"]["reconciliation"]["logical_orders"] == 2
     assert after["database_health"] == "ok"
     restarted.close()
+
+
+def test_reconciliation_allows_broker_quantity_precision_and_updates_terminal_state(tmp_path):
+    engine = PaperTradingEngine(tmp_path / "precision.db", mode="PAPER",
+                                execution_mode="DUAL_PAPER", risk_config=RiskConfig())
+    correlation_id = "exec-precision"
+    engine.dual.reconciliations[correlation_id] = {
+        "correlation_id": correlation_id,
+        "internal": {"status": "FILLED", "filled_quantity": 1.2981814509182217,
+                      "average_fill_price": 770.45,
+                      "fill_time": "2026-08-19T13:33:00+00:00"},
+        "alpaca": {"status": "FILLED", "filled_quantity": 1.29818145,
+                    "average_fill_price": 770.08,
+                    "fill_time": "2026-08-19T13:34:53.758382+00:00"},
+        "status": "SUBMITTED",
+    }
+    engine.dual._compare(correlation_id)
+    record = engine.dual.reconciliations[correlation_id]
+    assert record["comparison"]["position_reconciled"] is True
+    assert record["comparison"]["terminal_state_match"] is True
+    assert engine.dual.metrics_state["reconciliation_matches"] == 1
+    assert engine.dual.metrics_state["reconciliation_mismatches"] == 0
+    engine.close()

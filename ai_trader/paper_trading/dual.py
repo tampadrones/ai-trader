@@ -208,6 +208,8 @@ class DualPaperExecutor:
         self.external_orders[client_id] = state
         record = self.reconciliations.setdefault(correlation_id, {})
         record["alpaca"] = state
+        if normalized in TERMINAL_EXTERNAL:
+            record["status"] = normalized
         self.metrics_state["alpaca_orders"] += int(prior is None and normalized != "UNKNOWN")
         self.metrics_state["alpaca_fills"] += int(prior is None and normalized == "FILLED")
         if normalized == "FILLED":
@@ -247,6 +249,7 @@ class DualPaperExecutor:
         if internal.get("filled_quantity") is None or external.get("filled_quantity") is None:
             return
         qty_diff = float(internal.get("filled_quantity", 0)) - float(external.get("filled_quantity", 0))
+        quantity_match = abs(qty_diff) <= 1e-8
         price_diff = None
         price_bps = None
         if internal.get("average_fill_price") and external.get("average_fill_price"):
@@ -257,16 +260,23 @@ class DualPaperExecutor:
             internal_time = datetime.fromisoformat(internal["fill_time"])
             external_time = datetime.fromisoformat(external["fill_time"])
             time_diff_ms = (external_time - internal_time).total_seconds() * 1000
+        terminal_state_match = (
+            str(internal.get("status", "")).upper() == "FILLED"
+            and str(external.get("status", "")).upper() == "FILLED"
+        )
+        position_reconciled = quantity_match and terminal_state_match
+        previous = record.get("comparison", {}).get("position_reconciled")
         record["comparison"] = {
             "quantity_difference": qty_diff, "fill_price_difference": price_diff,
             "fill_price_difference_bps": price_bps,
-            "fill_time_difference_ms": time_diff_ms, "terminal_state_match": qty_diff == 0,
-            "position_reconciled": qty_diff == 0,
+            "fill_time_difference_ms": time_diff_ms, "terminal_state_match": terminal_state_match,
+            "position_reconciled": position_reconciled,
         }
-        if qty_diff == 0:
-            self.metrics_state["reconciliation_matches"] += 1
-        else:
-            self.metrics_state["reconciliation_mismatches"] += 1
+        if previous is None:
+            self.metrics_state["reconciliation_matches" if position_reconciled else "reconciliation_mismatches"] += 1
+        elif previous != position_reconciled:
+            self.metrics_state["reconciliation_matches" if position_reconciled else "reconciliation_mismatches"] += 1
+            self.metrics_state["reconciliation_mismatches" if position_reconciled else "reconciliation_matches"] -= 1
 
     def status(self) -> dict[str, Any]:
         records = list(self.reconciliations.values())
