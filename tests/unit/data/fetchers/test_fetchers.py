@@ -63,18 +63,19 @@ class TestCryptoDataFetcher:
         assert fetcher.ticker == "BTC-USD"
         assert fetcher.start_date == "2023-01-01"
 
-    @patch("ai_trader.data.fetchers.crypto.yf.download")
-    def test_crypto_fetch_successful(self, mock_download, sample_ohlcv_data_short):
+    @patch("ai_trader.data.fetchers.crypto.yf.Ticker")
+    def test_crypto_fetch_successful(self, mock_ticker, sample_ohlcv_data_short):
         """Test successful crypto data fetching."""
         from ai_trader.data.fetchers.crypto import CryptoDataFetcher
 
-        mock_download.return_value = sample_ohlcv_data_short
+        mock_ticker.return_value.history.return_value = sample_ohlcv_data_short
 
         fetcher = CryptoDataFetcher(ticker="BTC-USD", start_date="2023-01-01")
         result = fetcher.fetch()
 
         assert isinstance(result, pd.DataFrame)
         assert not result.empty
+        mock_ticker.return_value.history.assert_called_once()
 
     @patch("ai_trader.data.fetchers.crypto.yf.download")
     def test_crypto_fetch_batch(self, mock_download, sample_ohlcv_data_short):
