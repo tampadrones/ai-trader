@@ -54,6 +54,14 @@ def main() -> int:
     if age > 30 or not fx_market_is_open(quote.timestamp):
         raise OandaBrokerError("market_unavailable", "EUR_USD quote is stale or FX session is closed")
     dry_run = broker.dry_run_request(instrument="EUR_USD", units=units, validation_id=validation_id)
+    if "--dry-run" in sys.argv:
+        print(json.dumps({"dry_run_valid": True, "instrument": "EUR_USD", "units": units,
+                          "approximate_notional": units * quote.midpoint,
+                          "quote": {"bid": quote.bid, "ask": quote.ask, "midpoint": quote.midpoint,
+                                    "spread": quote.spread, "timestamp": quote.timestamp.isoformat()},
+                          "request": _safe(dry_run)}, sort_keys=True))
+        store.close()
+        return 0
     opened = broker.submit_market(instrument=instrument, units=units, quote=quote,
                                   validation_id=validation_id, run_id=run_id)
     position = opened["position"]
