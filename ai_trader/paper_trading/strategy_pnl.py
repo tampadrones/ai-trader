@@ -212,6 +212,9 @@ class StrategyPnlLedger:
         # runtimes could persist executions before aggregate metrics were
         # rebuilt; repair that state without inserting any new executions.
         if self.executions:
+            for correlation_id, record in records.items():
+                if record.get("alpaca"):
+                    self.record_backend_quality(correlation_id, "AlpacaPaperBroker", record["alpaca"])
             for strategy_id in list(self.data["strategies"]):
                 self._rebuild_round_trips(strategy_id)
             for strategy_id in list(self.data["strategies"]):
@@ -222,11 +225,18 @@ class StrategyPnlLedger:
                 quantity = sum(float(item["quantity"]) * (1 if item["side"] == Side.BUY.value else -1)
                                for item in executions if item.get("internal"))
                 latest = max(fills, key=lambda item: item["timestamp"])
+                session = _session_date(datetime.fromisoformat(latest["timestamp"]))
+                session_records = [record for record in records.values()
+                                   if record.get("strategy") == strategy_id
+                                   and record.get("bar_timestamp")
+                                   and _session_date(datetime.fromisoformat(record["bar_timestamp"])) == session]
                 self.mark_to_market(
                     strategy_id,
                     Position("SPY", quantity=quantity, market_price=float(latest["price"]),
                              average_entry_price=float(latest["price"])),
                     datetime.fromisoformat(latest["timestamp"]),
+                    risk_approvals=sum(1 for record in session_records if record.get("risk_approved")),
+                    risk_rejections=sum(1 for record in session_records if not record.get("risk_approved")),
                 )
             self._persist()
             return
