@@ -11,6 +11,12 @@ services:
       ALPACA_PAPER_EXECUTION_ENABLED: ${ALPACA_PAPER_EXECUTION_ENABLED:-false}
       ALPACA_PAPER_DRY_RUN: ${ALPACA_PAPER_DRY_RUN:-true}
       EXECUTION_MODE: ${EXECUTION_MODE:-DUAL_PAPER}
+      OANDA_ENVIRONMENT: ${OANDA_ENVIRONMENT:-PRACTICE}
+      OANDA_REST_BASE_URL: ${OANDA_REST_BASE_URL:-https://api-fxpractice.oanda.com}
+      OANDA_STREAM_BASE_URL: ${OANDA_STREAM_BASE_URL:-https://stream-fxpractice.oanda.com}
+      OANDA_PRACTICE_EXECUTION_ENABLED: ${OANDA_PRACTICE_EXECUTION_ENABLED:-false}
+      OANDA_SECRET_FILE: /run/secrets/oanda-api.txt
+      OANDA_ACCOUNT_ID: ${OANDA_ACCOUNT_ID:-}
     ports: ["${PAPER_DASHBOARD_BIND_ADDRESS:-127.0.0.1}:18090:8090"]
     volumes:
       - ./data:/app/data
@@ -19,6 +25,7 @@ services:
       - ./state:/app/state
       - ./config:/app/config:ro
       - ${ALPACA_HOST_SECRET_FILE:-/dev/null}:/run/secrets/alpaca-api.txt:ro
+      - ${OANDA_HOST_SECRET_FILE:-/dev/null}:/run/secrets/oanda-api.txt:ro
     restart: unless-stopped
     stop_grace_period: 15s
     healthcheck:

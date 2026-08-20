@@ -17,6 +17,7 @@ from .risk import RiskConfig
 from .strategies import LiveDataValidationStrategy
 from .execution_config import resolve_execution_config
 from .operator_dashboard import build_operator_snapshot, dashboard_html
+from .fx_runtime import OandaFxRuntime
 
 
 def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "alpaca") -> None:
@@ -76,12 +77,14 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
     market_runtime = (AlpacaMarketRuntime(
         engine.store, engine=engine, strategy=validation_strategy)
         if mode == "PAPER" and market_data == "alpaca" else None)
+    fx_runtime = OandaFxRuntime.from_environment()
     started_at = time.time()
     httpd: ThreadingHTTPServer | None = None
     stopping = threading.Event()
 
     if market_runtime:
         market_runtime.start()
+    fx_runtime.start()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
@@ -90,11 +93,11 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 content_type = "text/html; charset=utf-8"
             elif self.path.startswith("/api/operator/"):
                 resource = self.path.removeprefix("/api/operator/").rstrip("/")
-                allowed = {"overview", "strategies", "positions", "orders", "pnl", "risk", "market-data", "audit"}
+                allowed = {"overview", "strategies", "positions", "orders", "pnl", "risk", "market-data", "audit", "forex"}
                 if resource not in allowed:
                     self.send_error(404)
                     return
-                snapshot = build_operator_snapshot(engine, market_runtime, brokerage_status)
+                snapshot = build_operator_snapshot(engine, market_runtime, brokerage_status, fx_runtime)
                 body = json.dumps(
                     snapshot if resource == "overview" else snapshot[resource.replace("-", "_")],
                     sort_keys=True,
@@ -197,6 +200,7 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
         stopping.set()
         if market_runtime:
             market_runtime.stop()
+        fx_runtime.stop()
         engine.close()
         if httpd:
             threading.Thread(target=httpd.shutdown, daemon=True).start()
@@ -208,6 +212,7 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
     finally:
         if market_runtime:
             market_runtime.stop()
+        fx_runtime.stop()
         engine.close()
 
 

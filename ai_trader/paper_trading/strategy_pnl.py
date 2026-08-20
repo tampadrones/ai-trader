@@ -42,8 +42,9 @@ class StrategyPnlLedger:
         self.store = store
         self.data: dict[str, Any] = store.get_state("strategy_pnl_ledger") or {
             "version": 1, "strategies": {}, "executions": {}, "round_trips": [],
-            "daily_snapshots": {}, "equity_curve": [],
+            "daily_snapshots": {}, "equity_curve": [], "asset_trades": [],
         }
+        self.data.setdefault("asset_trades", [])
         self.initial_equity = float(initial_equity)
 
     @property
@@ -69,7 +70,7 @@ class StrategyPnlLedger:
 
     def record_logical(self, correlation_id: str, *, strategy_id: str, classification: str,
                        symbol: str, side: Side, quantity: float, timestamp: datetime,
-                       equity: float) -> None:
+                       equity: float, asset_class: str = "EQUITY") -> None:
         if not self._eligible(strategy_id, classification):
             return
         if correlation_id in self.executions:
@@ -78,6 +79,7 @@ class StrategyPnlLedger:
         self.executions[correlation_id] = {
             "correlation_id": correlation_id, "strategy_id": strategy_id,
             "classification": classification, "symbol": symbol, "side": side.value,
+            "asset_class": str(asset_class),
             "quantity": float(quantity), "session_date": _session_date(timestamp),
             "signal_timestamp": timestamp.isoformat(), "entry_correlation_id": None,
             "close_correlation_id": None, "internal": {}, "backend_quality": {},
@@ -85,6 +87,25 @@ class StrategyPnlLedger:
         strategy["trade_count"] += 1
         strategy["last_signal"] = {"side": side.value, "timestamp": timestamp.isoformat(),
                                     "correlation_id": correlation_id}
+        self._persist()
+
+    def record_asset_trade(self, *, trade_id: str, strategy_id: str, asset_class: str,
+                           instrument: str, units: float, entry_price: float, exit_price: float,
+                           realized_pnl: float, spread_cost: float, entry_timestamp: datetime,
+                           exit_timestamp: datetime, session_date: str | None = None) -> None:
+        """Persist one logical non-equity round trip, never one record per broker."""
+        if any(item["trade_id"] == trade_id for item in self.data["asset_trades"]):
+            return
+        self.data["asset_trades"].append({
+            "trade_id": trade_id, "strategy_id": strategy_id,
+            "asset_class": str(asset_class), "instrument": instrument,
+            "units": float(units), "entry_price": float(entry_price),
+            "exit_price": float(exit_price), "realized_pnl": float(realized_pnl),
+            "unrealized_pnl": 0.0, "spread_cost": float(spread_cost),
+            "entry_timestamp": entry_timestamp.isoformat(), "exit_timestamp": exit_timestamp.isoformat(),
+            "holding_seconds": (exit_timestamp - entry_timestamp).total_seconds(),
+            "session_date": session_date or _session_date(exit_timestamp),
+        })
         self._persist()
 
     def record_fill(self, correlation_id: str, fill: Fill) -> None:
@@ -273,4 +294,19 @@ class StrategyPnlLedger:
         self._persist()
 
     def status(self) -> dict[str, Any]:
+        equity_realized = sum(float(item.get("realized_pnl", 0.0))
+                              for item in self.data["strategies"].values())
+        fx_trades = [item for item in self.data["asset_trades"] if item.get("asset_class") == "FOREX"]
+        fx_realized = sum(float(item["realized_pnl"]) for item in fx_trades)
+        self.data["asset_class_pnl"] = {
+            "EQUITIES": {"realized_pnl": equity_realized, "unrealized_pnl": 0.0,
+                         "total_pnl": equity_realized, "trade_count": sum(
+                             int(item.get("trade_count", 0)) for item in self.data["strategies"].values())},
+            "FOREX": {"realized_pnl": fx_realized, "unrealized_pnl": 0.0,
+                      "total_pnl": fx_realized, "trade_count": len(fx_trades)},
+        }
+        total = equity_realized + fx_realized
+        self.data["asset_class_pnl"]["TOTAL"] = {"realized_pnl": total, "unrealized_pnl": 0.0,
+                                                   "total_pnl": total,
+                                                   "trade_count": self.data["asset_class_pnl"]["EQUITIES"]["trade_count"] + len(fx_trades)}
         return self.data

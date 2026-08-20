@@ -34,6 +34,11 @@ class Side(str, Enum):
         return 1 if self is Side.BUY else -1
 
 
+class AssetClass(str, Enum):
+    EQUITY = "EQUITY"
+    FOREX = "FOREX"
+
+
 class OrderType(str, Enum):
     MARKET = "MARKET"
     LIMIT = "LIMIT"
@@ -57,9 +62,11 @@ class MarketBar:
     low: float
     close: float
     volume: float = 0.0
+    asset_class: AssetClass = AssetClass.EQUITY
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "timestamp", ensure_utc(self.timestamp))
+        object.__setattr__(self, "asset_class", AssetClass(self.asset_class))
         if not (self.low <= self.open <= self.high and self.low <= self.close <= self.high):
             raise ValueError("malformed OHLC bar")
         if self.volume < 0:
@@ -130,9 +137,11 @@ class Fill:
     slippage_cost: float = 0.0
     commission: float = 0.0
     execution_model: str = "next_bar_open"
+    asset_class: AssetClass = AssetClass.EQUITY
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "timestamp", ensure_utc(self.timestamp))
+        object.__setattr__(self, "asset_class", AssetClass(self.asset_class))
 
     @property
     def total_cost(self) -> float:
@@ -146,6 +155,8 @@ class Position:
     average_entry_price: float = 0.0
     market_price: float = 0.0
     realized_pnl: float = 0.0
+    asset_class: AssetClass = AssetClass.EQUITY
+    account_currency: str = "USD"
 
     @property
     def market_value(self) -> float:
