@@ -224,6 +224,22 @@ class StrategyPnlLedger:
                     f"pnl-{record['correlation_id']}", internal.get("order_id", "unknown"),
                     record.get("symbol", "SPY"), Side(record["side"]), float(internal["filled_quantity"]),
                     float(internal["average_fill_price"]), datetime.fromisoformat(internal["fill_time"])))
+            if record.get("alpaca"):
+                self.record_backend_quality(record["correlation_id"], "AlpacaPaperBroker", record["alpaca"])
+        for strategy_id in list(self.data["strategies"]):
+            executions = [item for item in self.executions.values() if item["strategy_id"] == strategy_id]
+            fills = [item["internal"] for item in executions if item.get("internal")]
+            if not fills:
+                continue
+            quantity = sum(float(item["quantity"]) * (1 if item["side"] == Side.BUY.value else -1)
+                           for item in executions if item.get("internal"))
+            latest = max(fills, key=lambda item: item["timestamp"])
+            self.mark_to_market(
+                strategy_id,
+                Position("SPY", quantity=quantity, market_price=float(latest["price"]),
+                         average_entry_price=float(latest["price"])),
+                datetime.fromisoformat(latest["timestamp"]),
+            )
         self._persist()
 
     def status(self) -> dict[str, Any]:
