@@ -97,6 +97,8 @@ class OandaFxRuntime:
             "endpoint": self.config.rest_base_url, "stream_endpoint": self.config.stream_base_url,
             "read_only": True, "external_execution_enabled": False,
             "lifecycle": self.lifecycle, "connected": self.connected,
+            "authenticated": self.connected and self.account_available,
+            "account_selected": bool(self.client and self.client.account_id),
             "last_success": self.last_success, "last_error": self.last_error,
             "failure_count": self.failure_count, "account_available": self.account_available,
             "open_positions": self.open_positions, "pending_orders": self.pending_orders,

@@ -63,7 +63,8 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
     fx_status = fx_runtime.status() if fx_runtime else {
         "asset_class": "FOREX", "provider": "OANDA", "environment": "PRACTICE",
         "read_only": True, "external_execution_enabled": False, "lifecycle": "NOT_STARTED",
-        "connected": False, "quotes": {}, "instruments": {},
+        "connected": False, "authenticated": False, "account_selected": False,
+        "quotes": {}, "instruments": {},
     }
     return {
         "overview": {
