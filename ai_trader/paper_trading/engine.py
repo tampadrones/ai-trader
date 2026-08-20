@@ -149,6 +149,10 @@ class PaperTradingEngine:
             if intent is not None:
                 risk_decision = self.risk.evaluate(intent, bar, self.ledger)
                 risk_decision = replace(risk_decision, execution_correlation_id=intent.execution_correlation_id)
+                if risk_decision.approved:
+                    global_approved, global_reason = self._evaluate_global_risk(intent, bar)
+                    if not global_approved:
+                        risk_decision = replace(risk_decision, approved=False, reason=global_reason)
                 self._persist(risk_decision.decision_id, "risk_decision", bar.timestamp, asdict(risk_decision), strategy)
                 self.dual.create_logical(intent.execution_correlation_id, intent, bar,
                                          risk_decision.approved, risk_decision.reason)
@@ -198,6 +202,33 @@ class PaperTradingEngine:
     def _risk_state(self) -> dict:
         return {"trades_today": self.risk.trades_today,
                 "session_date": self.risk_session_date}
+
+    def _evaluate_global_risk(self, intent: OrderIntent, bar: MarketBar) -> tuple[bool, str]:
+        positions = dict(self.ledger.positions)
+        current = positions.get(intent.symbol)
+        current_quantity = float(current.quantity if current else 0.0)
+        current_price = float(current.market_price if current and current.market_price else bar.close)
+        proposed_quantity = current_quantity + intent.side.sign * intent.quantity
+        gross = sum(abs(float(position.quantity) * float(position.market_price))
+                    for position in positions.values())
+        gross += abs(proposed_quantity * bar.close) - abs(current_quantity * current_price)
+        net = sum(float(position.quantity) * float(position.market_price)
+                  for position in positions.values())
+        net += proposed_quantity * bar.close - current_quantity * current_price
+        pnl = self.strategy_pnl.status()
+        total = pnl.get("asset_class_pnl", {}).get("TOTAL", {})
+        daily = sum(float(item.get("net_pnl", 0.0) or 0.0)
+                    for item in pnl.get("daily_snapshots", {}).values())
+        return self.portfolio.risk.evaluate(
+            gross_exposure=max(0.0, gross), net_exposure=net,
+            asset_class="EQUITY", asset_exposure=abs(proposed_quantity * bar.close),
+            strategy_exposure=abs(proposed_quantity * bar.close),
+            concurrent_positions=sum(bool(position.quantity) for position in positions.values())
+            + int(bool(proposed_quantity) and not bool(current_quantity)),
+            daily_realized_pnl=daily,
+            drawdown=max(0.0, -float(total.get("total_pnl", 0.0) or 0.0)),
+            reference_equity=self.portfolio.reference_equity,
+        )
 
     def _sync_risk_session(self, timestamp: datetime) -> None:
         session_date = trading_session_date(timestamp).isoformat()

@@ -14,6 +14,7 @@ from .fx_calendar import fx_market_is_open
 from .fx_risk import FxRiskConfig, FxRiskEngine
 from .oanda import OandaReadOnlyClient
 from .oanda_broker import OandaBrokerError, OandaPracticeBroker
+from .portfolio import GlobalPortfolioRisk
 from .persistence import PaperStore
 from .strategy_pnl import StrategyPnlLedger
 
@@ -313,6 +314,7 @@ class FxDualPaperRuntime:
         if not metadata:
             raise ValueError("EUR_USD metadata unavailable")
         self.instrument = metadata[0]
+        self.global_risk = GlobalPortfolioRisk()
         self.strategy = FxValidationStrategy(units=self.instrument.minimum_trade_size)
         saved_strategy = store.get_state("fx_dual_strategy")
         if saved_strategy:
@@ -434,6 +436,8 @@ class FxDualPaperRuntime:
             concurrent_positions=1 if self.executor.position_units > 0 and intent.side is Side.BUY else 0,
             now=datetime.now(timezone.utc), provider_degraded=not self.connected,
         )
+        if approved:
+            approved, reason = self._evaluate_global_risk(intent, quote)
         risk = RiskDecision(new_id("fx-risk"), intent.intent_id, bar.timestamp, approved, reason,
                             limits=asdict(self.risk.config), execution_correlation_id=correlation)
         self.store.save_event(risk.decision_id, "risk_decision", bar.timestamp.isoformat(), asdict(risk))
@@ -444,6 +448,29 @@ class FxDualPaperRuntime:
             self.store.set_state("fx_dual_last_risk_rejection", reason)
         self.store.set_state("fx_dual_strategy", self.strategy.state())
         self.store.conn.commit()
+
+    def _evaluate_global_risk(self, intent: OrderIntent, quote: FxQuote) -> tuple[bool, str]:
+        ledger = self.store.get_state("ledger") or {"positions": {}}
+        spy = ledger.get("positions", {}).get("SPY", {})
+        spy_units = float(spy.get("quantity", 0.0) or 0.0)
+        spy_price = float(spy.get("market_price", 0.0) or 0.0)
+        current_fx = float(self.executor.position_units)
+        proposed_fx = current_fx + intent.side.sign * intent.quantity
+        equity_exposure = abs(spy_units * spy_price)
+        fx_exposure = abs(proposed_fx * quote.midpoint)
+        pnl = self.store.get_state("strategy_pnl_ledger") or {}
+        strategies = pnl.get("strategies", {})
+        realized = sum(float(item.get("realized_pnl", 0.0) or 0.0) for item in strategies.values())
+        return self.global_risk.evaluate(
+            gross_exposure=equity_exposure + fx_exposure,
+            net_exposure=spy_units * spy_price + proposed_fx * quote.midpoint,
+            asset_class="FOREX", asset_exposure=fx_exposure,
+            strategy_exposure=fx_exposure,
+            concurrent_positions=int(bool(spy_units)) + int(bool(proposed_fx) and not bool(current_fx)),
+            daily_realized_pnl=realized, drawdown=max(0.0, -realized),
+            reference_equity=float((self.store.get_state("portfolio_config") or {}).get(
+                "reference_equity", 100_000.0)),
+        )
 
     def _persist_runtime(self) -> None:
         self.store.set_state("fx_dual_watermark", self.watermark)
