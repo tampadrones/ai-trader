@@ -23,6 +23,27 @@ class OandaClientError(RuntimeError):
     pass
 
 
+def _read_oanda_secret(path: str) -> tuple[str | None, str | None]:
+    """Read a raw token or token/account key-value file without logging values."""
+    try:
+        lines = [line.split("#", 1)[0].strip() for line in Path(path).read_text(encoding="utf-8").splitlines()]
+    except (FileNotFoundError, OSError):
+        return None, None
+    values: dict[str, str] = {}
+    meaningful = [line for line in lines if line]
+    for line in meaningful:
+        separator = ":" if ":" in line else "=" if "=" in line else None
+        if separator is None:
+            continue
+        key, value = line.split(separator, 1)
+        values[key.strip().lower().replace("-", "_")] = value.strip().strip("\"'")
+    if values:
+        token = next((values.get(key) for key in ("token", "api_token", "access_token", "oanda_token", "key") if values.get(key)), None)
+        account = next((values.get(key) for key in ("account_id", "account", "oanda_account_id") if values.get(key)), None)
+        return token, account
+    return (meaningful[0] if meaningful else None), None
+
+
 class _PracticeRedirectHandler(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         parsed = urlparse(newurl)
@@ -38,10 +59,9 @@ class OandaReadOnlyClient:
         self.config = config or FxConfig.from_env()
         self.secret_file = secret_file or os.getenv("OANDA_SECRET_FILE", "/run/secrets/oanda-api.txt")
         if token is None:
-            path = Path(self.secret_file)
-            if not path.is_file():
-                raise OandaClientError("OANDA_PRACTICE_CREDENTIAL_REQUIRED")
-            token = path.read_text(encoding="utf-8").strip()
+            token, file_account_id = _read_oanda_secret(self.secret_file)
+            if account_id is None:
+                account_id = file_account_id
         if not token:
             raise OandaClientError("OANDA_PRACTICE_CREDENTIAL_REQUIRED")
         self._token = token

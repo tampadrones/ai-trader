@@ -15,6 +15,7 @@ from ai_trader.paper_trading.fx_calendar import fx_market_is_open, fx_session_da
 from ai_trader.paper_trading.fx_risk import FxRiskConfig, FxRiskEngine
 from ai_trader.paper_trading.fx_sizing import risk_amount, risk_units
 from ai_trader.paper_trading.oanda import OandaReadOnlyClient
+from ai_trader.paper_trading.oanda import _read_oanda_secret
 
 
 def instrument(name="EUR_USD", pip=-4, precision=5):
@@ -106,6 +107,13 @@ def test_read_only_client_supports_get_resources_without_order_method():
     assert client.pricing()[0].spread == pytest.approx(0.0002)
     assert client.open_positions() == [] and client.pending_orders() == []
     assert all(resource != "/orders" for resource, _ in calls)
+
+
+def test_oanda_secret_supports_key_value_format_without_exposing_value(tmp_path):
+    path = tmp_path / "oanda.txt"
+    path.write_text("token = opaque-token\naccount_id: acct-1\n")
+    token, account = _read_oanda_secret(str(path))
+    assert token == "opaque-token" and account == "acct-1"
 
 
 def test_internal_fx_long_and_close_pay_ask_receive_bid_and_persist(tmp_path):
