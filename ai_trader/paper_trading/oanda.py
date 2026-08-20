@@ -38,7 +38,7 @@ def _read_oanda_secret(path: str) -> tuple[str | None, str | None]:
         key, value = line.split(separator, 1)
         values[key.strip().lower().replace("-", "_")] = value.strip().strip("\"'")
     if values:
-        token = next((values.get(key) for key in ("token", "api_token", "access_token", "oanda_token", "key") if values.get(key)), None)
+        token = next((values.get(key) for key in ("token", "api_token", "access_token", "oanda_token", "oanda_api_key", "api_key", "key") if values.get(key)), None)
         account = next((values.get(key) for key in ("account_id", "account", "oanda_account_id") if values.get(key)), None)
         return token, account
     return (meaningful[0] if meaningful else None), None

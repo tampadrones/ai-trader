@@ -114,6 +114,9 @@ def test_oanda_secret_supports_key_value_format_without_exposing_value(tmp_path)
     path.write_text("token = opaque-token\naccount_id: acct-1\n")
     token, account = _read_oanda_secret(str(path))
     assert token == "opaque-token" and account == "acct-1"
+    path.write_text("oanda-api-key: opaque-token-2\n")
+    token, account = _read_oanda_secret(str(path))
+    assert token == "opaque-token-2" and account is None
 
 
 def test_internal_fx_long_and_close_pay_ask_receive_bid_and_persist(tmp_path):
