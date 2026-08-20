@@ -17,6 +17,7 @@ services:
       OANDA_PRACTICE_EXECUTION_ENABLED: ${OANDA_PRACTICE_EXECUTION_ENABLED:-false}
       OANDA_SECRET_FILE: /run/secrets/oanda-api.txt
       OANDA_ACCOUNT_ID: ${OANDA_ACCOUNT_ID:-}
+      FX_EXECUTION_MODE: ${FX_EXECUTION_MODE:-DISABLED}
     ports: ["0.0.0.0:18090:8090"]
     volumes:
       - ./data:/app/data

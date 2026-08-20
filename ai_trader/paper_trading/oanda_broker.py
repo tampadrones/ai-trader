@@ -113,7 +113,10 @@ class OandaPracticeBroker:
                 "open_positions": 0, "open_trades": 0, "pending_orders": 0}
 
     def dry_run_request(self, *, instrument: str, units: float, validation_id: str) -> dict[str, Any]:
-        if units <= 0 or not validation_id.startswith("fx-broker-validation-"):
+        if units <= 0 or not (
+            validation_id.startswith("fx-broker-validation-")
+            or validation_id.startswith("fx-strategy-validation-")
+        ):
             raise ValueError("invalid isolated validation request")
         return {"order": {"instrument": instrument, "units": str(int(units)), "type": "MARKET",
                             "timeInForce": "FOK", "positionFill": "DEFAULT",
@@ -128,6 +131,8 @@ class OandaPracticeBroker:
         record = self.data["validations"].setdefault(run_id, {
             "run_id": run_id, "validation_id": validation_id, "instrument": instrument.instrument,
             "units": float(units), "side": "BUY", "submitted_at": None, "state": "NOT_SUBMITTED",
+            "classification": "BROKER_VALIDATION" if validation_id.startswith("fx-broker-validation-")
+            else "VALIDATION_ONLY",
             "order_id": None, "trade_id": None, "transactions": [], "entry": {}, "close": {},
         })
         if record.get("order_id") or record.get("state") in {"FILLED", "CLOSED", "ACCEPTED"}:

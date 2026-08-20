@@ -1,0 +1,82 @@
+from datetime import datetime, timedelta, timezone
+
+from ai_trader.paper_trading.domain import Account, AssetClass, MarketBar, Side
+from ai_trader.paper_trading.fx import FxInstrument, FxQuote
+from ai_trader.paper_trading.fx_dual import FxDualPaperExecutor, FxValidationStrategy
+from ai_trader.paper_trading.persistence import PaperStore
+
+
+PAIR = FxInstrument("EUR_USD", "EUR", "USD", 5, -4, 1, 100_000_000, 0.02, True)
+
+
+def bar(i: int, close: float) -> MarketBar:
+    timestamp = datetime(2026, 8, 20, 14, 0, tzinfo=timezone.utc) + timedelta(minutes=i)
+    return MarketBar("EUR_USD", timestamp, close, close + 0.0001, close - 0.0001, close,
+                     asset_class=AssetClass.FOREX)
+
+
+def test_fx_strategy_has_fixed_validation_size_and_no_pyramiding():
+    strategy = FxValidationStrategy()
+    strategy.bootstrap([bar(i, 1.1 if i < 15 else 1.09) for i in range(20)])
+    decisions = []
+    for i in range(20, 25):
+        decision, intent = strategy.on_bar(bar(i, 1.10), current_units=0 if i == 20 else 1)
+        decisions.append((decision.decision, intent))
+    entries = [intent for decision, intent in decisions if decision == "BUY"]
+    assert len(entries) == 1
+    assert entries[0].quantity == 1
+    assert all(intent is None for decision, intent in decisions[1:])
+    assert strategy.status()["classification"] == "VALIDATION_ONLY"
+
+
+class FakeOanda:
+    def __init__(self):
+        self.calls = []
+
+    def preflight(self, instrument):
+        return {"open_positions": 0}
+
+    def submit_market(self, **kwargs):
+        self.calls.append("entry")
+        return {"state": "FILLED", "record": {"entry": {"units": "1", "fill_price": "1.1002", "timestamp": "2026-08-20T14:30:00+00:00"}},
+                "position": {"long": {"units": "1"}}, "open_trades": [{"id": "trade-1"}]}
+
+    def close_validation_trade(self, **kwargs):
+        self.calls.append("close")
+        return {"state": "CLOSED", "record": {"entry": {"units": "1"}, "close": {"units": "-1", "fill_price": "1.1001", "realized_pnl": "-0.001"}},
+                "position": {"long": {"units": "0"}, "short": {"units": "0"}}, "open_trades": []}
+
+
+def test_fx_dual_executor_is_one_logical_fanout_and_restart_idempotent(tmp_path):
+    store = PaperStore(tmp_path / "fx-dual.db")
+    executor = FxDualPaperExecutor(store, enabled=False, instrument=PAIR)
+    executor.enabled = True
+    executor.oanda = FakeOanda()
+    quote = FxQuote("EUR_USD", datetime.now(timezone.utc), 1.1, 1.1002)
+    entry = executor.execute(
+        __import__("dataclasses").replace(
+            __import__("ai_trader.paper_trading.domain", fromlist=["OrderIntent"]).OrderIntent(
+                "intent-entry", "live_data_validation_fx", "EUR_USD", Side.BUY, 1,
+                quote.timestamp, "fixed SMA bullish crossover"),
+            execution_correlation_id="fx-exec-entry",
+        ),
+        bar(0, 1.1), quote,
+    )
+    assert entry["status"] == "MATCHED"
+    assert executor.status()["reconciliation"]["logical_orders"] == 1
+    restarted = FxDualPaperExecutor(store, enabled=False, instrument=PAIR)
+    assert restarted.position_units == 1
+    restarted.enabled = True
+    restarted.oanda = executor.oanda
+    same = restarted.execute(
+        __import__("dataclasses").replace(
+            __import__("ai_trader.paper_trading.domain", fromlist=["OrderIntent"]).OrderIntent(
+                "intent-entry", "live_data_validation_fx", "EUR_USD", Side.BUY, 1,
+                quote.timestamp, "fixed SMA bullish crossover"),
+            execution_correlation_id="fx-exec-entry",
+        ),
+        bar(0, 1.1), quote,
+    )
+    assert same["status"] == "MATCHED"
+    assert executor.oanda.calls == ["entry"]
+    store.close()

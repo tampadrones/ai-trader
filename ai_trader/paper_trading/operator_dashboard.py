@@ -66,9 +66,16 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
         "connected": False, "authenticated": False, "account_selected": False,
         "quotes": {}, "instruments": {},
     }
+    fx_executor = fx_status.get("executor", {})
+    fx_strategy = fx_status.get("strategy", {})
+    fx_records = fx_executor.get("records", [])
+    fx_pnl = pnl.get("asset_class_pnl", {}).get("FOREX", {
+        "realized_pnl": 0.0, "unrealized_pnl": 0.0, "total_pnl": 0.0, "trade_count": 0,
+    })
     return {
         "overview": {
             "title": "PAPER TRADING", "live": "DISABLED", "execution_mode": status["execution_mode"],
+            "forex_execution_mode": fx_status.get("execution_mode", "DISABLED"),
             "execution_config": status["execution_config"], "market": "OPEN" if market_is_open() else "CLOSED",
             "market_data": {"provider": market.get("provider"), "feed": market.get("feed"),
                             "connected": market.get("connected"), "lifecycle": market.get("lifecycle")},
@@ -76,22 +83,32 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
             "positions": status["positions"], "open_orders": status["open_orders"],
             "pnl": strategy_pnl, "database_health": status["database_health"],
             "asset_classes": {"EQUITIES": {"status": "ACTIVE"},
-                              "FOREX": {"status": fx_status["lifecycle"]}},
+                              "FOREX": {"status": fx_status["lifecycle"],
+                                         "execution_mode": fx_status.get("execution_mode"),
+                                         "halt": fx_status.get("halt", False)}},
         },
         "strategies": [{**strategy_status, "pnl": strategy_pnl,
-                         "classification": strategy_status.get("classification", "VALIDATION_ONLY")}],
+                         "classification": strategy_status.get("classification", "VALIDATION_ONLY")},
+                       {**fx_strategy, "pnl": fx_pnl, "asset_class": "FOREX"}],
         "positions": {
             "logical_strategy": {"symbol": "SPY", "quantity": status["dual"]["alpaca_paper"].get("position", {}).get("quantity", 0.0)},
             "internal_paper": status["dual"]["internal"],
             "alpaca_paper": status["dual"]["alpaca_paper"],
             "reconciliation": status["dual"]["reconciliation"],
+            "forex": {"strategy_position_units": fx_executor.get("strategy_position_units", 0.0),
+                       "internal_position_units": fx_executor.get("internal", {}).get("positions", {}).get("EUR_USD", {}).get("quantity", 0.0),
+                       "oanda_position_units": fx_executor.get("oanda", {}).get("position_units", 0.0),
+                       "reconciliation": fx_executor.get("reconciliation", {})},
         },
-        "orders": [_safe_execution(record) for record in engine.dual.reconciliations.values()],
+        "orders": ([_safe_execution(record) for record in engine.dual.reconciliations.values()]
+                   + [{"asset_class": "FOREX", "execution_mode": "FX_DUAL_PAPER", **record}
+                      for record in fx_records]),
         "pnl": pnl,
         "risk": {
             "configured": risk_config, "trades_today": engine.risk.trades_today,
             "session_date": engine.risk_session_date, "kill_switch": status["kill_switch"],
-            "safe_halt": engine.dual.safe_halt, "stale_data_gate": True,
+            "safe_halt": engine.dual.safe_halt, "fx_safe_halt": fx_status.get("halt", False),
+            "stale_data_gate": True,
             "market_hours_gate": engine.risk.config.market_hours_only,
             "recent_rejections": [event for event in _audit_events(engine, 100)
                                    if event["event_type"] == "risk_decision" and not event["payload"].get("approved")][-20:],
@@ -100,9 +117,10 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
         "audit": _audit_events(engine),
         "forex": {"provider": "OANDA", "environment": "PRACTICE",
                    "external_execution_enabled": False, "market_data": fx_status,
-                   "pnl": pnl.get("asset_class_pnl", {}).get("FOREX", {
-                       "realized_pnl": 0.0, "unrealized_pnl": 0.0, "total_pnl": 0.0,
-                   })},
+                   "execution_mode": fx_status.get("execution_mode", "DISABLED"),
+                   "strategy": fx_strategy, "pnl": fx_pnl,
+                   "reconciliation": fx_executor.get("reconciliation", {}),
+                   "halt": fx_status.get("halt", False)},
     }
 
 

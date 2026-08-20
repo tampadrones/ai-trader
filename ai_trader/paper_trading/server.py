@@ -18,6 +18,7 @@ from .strategies import LiveDataValidationStrategy
 from .execution_config import resolve_execution_config
 from .operator_dashboard import build_operator_snapshot, dashboard_html
 from .fx_runtime import OandaFxRuntime
+from .fx_dual import FxDualPaperRuntime
 
 
 def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "alpaca") -> None:
@@ -77,7 +78,16 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
     market_runtime = (AlpacaMarketRuntime(
         engine.store, engine=engine, strategy=validation_strategy)
         if mode == "PAPER" and market_data == "alpaca" else None)
-    fx_runtime = OandaFxRuntime.from_environment()
+    fx_mode = os.getenv("FX_EXECUTION_MODE", "DISABLED").strip().upper()
+    if fx_mode not in {"DISABLED", "INTERNAL_PAPER", "FX_DUAL_PAPER"}:
+        print(json.dumps({"event": "fx_startup_rejected", "reason": "FX_EXECUTION_MODE_INVALID"}), flush=True)
+        fx_mode = "DISABLED"
+    try:
+        fx_runtime = (FxDualPaperRuntime.from_environment(engine.store, enabled=True)
+                      if fx_mode == "FX_DUAL_PAPER" else OandaFxRuntime.from_environment())
+    except Exception as exc:
+        print(json.dumps({"event": "fx_startup_degraded", "reason": type(exc).__name__}), flush=True)
+        fx_runtime = OandaFxRuntime.from_environment()
     started_at = time.time()
     httpd: ThreadingHTTPServer | None = None
     stopping = threading.Event()
@@ -148,6 +158,7 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                     "last_evaluation": engine.last_strategy_evaluation,
                 })
                 body_data["provider"] = market_runtime.status() if market_runtime else {"provider": None, "connected": False}
+                body_data["forex"] = fx_runtime.status()
                 dual_status = body_data["dual"]
                 dual_status["internal"].update({
                     "enabled": True,
