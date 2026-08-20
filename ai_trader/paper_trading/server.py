@@ -15,6 +15,8 @@ from .alpaca_broker import AlpacaBrokerError, AlpacaBrokerSafetyError, AlpacaPap
 from .market_runtime import AlpacaMarketRuntime
 from .risk import RiskConfig
 from .strategies import LiveDataValidationStrategy
+from .execution_config import resolve_execution_config
+from .operator_dashboard import build_operator_snapshot, dashboard_html
 
 
 def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "alpaca") -> None:
@@ -39,9 +41,9 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
         )
     else:
         risk_config = None
-    execution_mode = os.getenv("EXECUTION_MODE", "INTERNAL_PAPER").upper()
-    if execution_mode not in {"INTERNAL_PAPER", "DUAL_PAPER"}:
-        raise ValueError("LIVE execution mode is unavailable")
+    execution_config = resolve_execution_config()
+    execution_mode = execution_config.mode
+    print(json.dumps({"event": "startup", **execution_config.status()}, sort_keys=True), flush=True)
     external_switch = (
         execution_mode == "DUAL_PAPER"
         and os.getenv("ALPACA_PAPER_EXECUTION_ENABLED", "false").lower() == "true"
@@ -83,10 +85,25 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
-            if self.path not in ("/health", "/status", "/metrics"):
+            if self.path in ("/", "/operator"):
+                body = dashboard_html()
+                content_type = "text/html; charset=utf-8"
+            elif self.path.startswith("/api/operator/"):
+                resource = self.path.removeprefix("/api/operator/").rstrip("/")
+                allowed = {"overview", "strategies", "positions", "orders", "pnl", "risk", "market-data", "audit"}
+                if resource not in allowed:
+                    self.send_error(404)
+                    return
+                snapshot = build_operator_snapshot(engine, market_runtime, brokerage_status)
+                body = json.dumps(
+                    snapshot if resource == "overview" else snapshot[resource.replace("-", "_")],
+                    sort_keys=True,
+                ).encode()
+                content_type = "application/json"
+            elif self.path not in ("/health", "/status", "/metrics"):
                 self.send_error(404)
                 return
-            if self.path == "/metrics":
+            elif self.path == "/metrics":
                 snapshot = engine.status()
                 lines = [market_runtime.metrics() if market_runtime else "ai_trader_engine_up 1\n"]
                 lines.extend([
@@ -117,6 +134,10 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 body_data["market_data_provider"] = "alpaca" if market_runtime else None
                 body_data["market_data_feed"] = market_runtime.feed if market_runtime else None
                 body_data["execution_provider"] = "internal_paper+alpaca_paper" if engine.dual.enabled else "internal_paper"
+                body_data["execution_config"] = {
+                    **execution_config.status(),
+                    "alpaca_paper": {"enabled": bool(engine.dual.enabled)},
+                }
                 body_data["external_broker_orders_enabled"] = bool(engine.dual.enabled)
                 body_data["brokerage"] = dict(brokerage_status)
                 body_data["strategy"] = (market_runtime.strategy.status() if market_runtime and market_runtime.strategy else {

@@ -15,14 +15,16 @@ from .persistence import PaperStore
 from .risk import RiskConfig, RiskEngine
 from .strategies import Strategy
 from .dual import DualPaperExecutor
+from .execution_config import ExecutionConfig, resolve_execution_config
 from .session_calendar import trading_session_date
+from .strategy_pnl import StrategyPnlLedger
 
 
 class PaperTradingEngine:
     def __init__(self, state_path: str | Path, initial_cash: float = 100_000.0,
                  risk_config: RiskConfig | None = None, spread_bps: float = 0.0,
                  slippage_bps: float = 0.0, commission_bps: float = 0.0,
-                 mode: str = "REPLAY", execution_mode: str = "INTERNAL_PAPER",
+                 mode: str = "REPLAY", execution_mode: str | None = None,
                  alpaca_broker=None) -> None:
         if mode not in {"REPLAY", "PAPER"}:
             raise ValueError("LIVE mode is deliberately unavailable in the paper runtime")
@@ -41,10 +43,21 @@ class PaperTradingEngine:
         self.risk.trades_today = saved_risk.get("trades_today", 0)
         self.risk_session_date = saved_risk.get("session_date")
         self.broker = PaperBroker(self.ledger, spread_bps, slippage_bps, commission_bps)
+        if execution_mode is None:
+            execution_mode = resolve_execution_config().mode if mode == "PAPER" else "INTERNAL_PAPER"
+        if execution_mode not in {"INTERNAL_PAPER", "DUAL_PAPER"}:
+            raise ValueError("LIVE mode is deliberately unavailable in the paper runtime")
         self.execution_mode = execution_mode
+        self.execution_config = ExecutionConfig(
+            execution_mode, True, execution_mode == "DUAL_PAPER" and alpaca_broker is not None,
+        )
         self.dual = DualPaperExecutor(
             self.store, alpaca_broker,
             enabled=mode == "PAPER" and execution_mode == "DUAL_PAPER")
+        self.strategy_pnl = StrategyPnlLedger(self.store, initial_equity=account.initial_cash)
+        self.strategy_pnl.bootstrap_from_reconciliations(
+            self.dual.reconciliations, equity=account.initial_cash,
+        )
         for saved_order in self.store.get_state("open_orders") or []:
             intent_data = saved_order["intent"]
             intent_data["side"] = Side(intent_data["side"])
@@ -108,8 +121,20 @@ class PaperTradingEngine:
                 self.store.update_order_audit_status(fill.order_id, "FILLED", fill.quantity, fill.timestamp.isoformat())
                 filled_order = open_orders_before_fill.get(fill.order_id)
                 self.dual.record_internal_fill(fill, filled_order.execution_correlation_id if filled_order else None)
+                if filled_order and filled_order.execution_correlation_id:
+                    self.strategy_pnl.record_fill(filled_order.execution_correlation_id, fill)
                 self._persist(fill.fill_id, "fill", fill.timestamp, asdict(fill), strategy)
             self.ledger.mark_to_market({bar.symbol: bar.close})
+            self.strategy_pnl.mark_to_market(
+                strategy.strategy_id,
+                self.ledger.positions.get(strategy.symbol, self.ledger.positions.get(bar.symbol)),
+                bar.timestamp,
+                risk_approvals=self.risk.trades_today,
+                risk_rejections=self.store.conn.execute(
+                    "SELECT COUNT(*) FROM audit WHERE event_type='risk_decision' "
+                    "AND json_extract(payload, '$.approved') = 0"
+                ).fetchone()[0],
+            )
             decision, intent = strategy.on_bar(bar, index, self._strategy_context(context))
             self.last_strategy_evaluation = decision.decision_id
             if intent is not None:
@@ -126,6 +151,13 @@ class PaperTradingEngine:
                 self.dual.create_logical(intent.execution_correlation_id, intent, bar,
                                          risk_decision.approved, risk_decision.reason)
                 if risk_decision.approved:
+                    self.strategy_pnl.record_logical(
+                        intent.execution_correlation_id,
+                        strategy_id=intent.strategy_id,
+                        classification=intent.metadata.get("classification", "VALIDATION_ONLY"),
+                        symbol=intent.symbol, side=intent.side, quantity=intent.quantity,
+                        timestamp=bar.timestamp, equity=self.ledger.account.equity,
+                    )
                     order = Order(new_id("order"), intent,
                                   execution_correlation_id=intent.execution_correlation_id)
                     self.broker.submit(order, bar)
@@ -134,6 +166,11 @@ class PaperTradingEngine:
                     self._persist(order.order_id, "order", bar.timestamp, asdict(order), strategy)
                     self.dual.record_internal_order(intent.execution_correlation_id, order)
                     self.dual.route_external(intent.execution_correlation_id, intent, bar)
+                    record = self.dual.reconciliations.get(intent.execution_correlation_id, {})
+                    if record.get("alpaca"):
+                        self.strategy_pnl.record_backend_quality(
+                            intent.execution_correlation_id, "AlpacaPaperBroker", record["alpaca"],
+                        )
             self.last_bar = event_key
             with self.store.transaction():
                 self.store.mark_processed(event_key, bar.timestamp.isoformat())
@@ -181,6 +218,7 @@ class PaperTradingEngine:
             "status": "RUNNING",
             "mode": self.mode,
             "execution_mode": self.execution_mode,
+            "execution_config": self.execution_config.status(),
             "live_enabled": False,
             "runtime_version": os.getenv("AI_TRADER_GIT_SHA", "unknown"),
             "database_health": self.store.integrity_check(),
@@ -198,6 +236,7 @@ class PaperTradingEngine:
             "last_strategy_evaluation": self.last_strategy_evaluation,
             "last_error": self.last_error,
             "dual": self.dual.status(),
+            "strategy_pnl": self.strategy_pnl.status(),
         }
 
     def close(self) -> None:

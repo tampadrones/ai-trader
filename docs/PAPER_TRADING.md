@@ -32,9 +32,16 @@ strategy decisions and orders after restart.
 ## Modes
 
 - `REPLAY`: deterministic file/synthetic replay through the operational path.
-- `PAPER`: reserved for a market-data loop and always uses the internal paper
-  broker.
+- `PAPER`: market-data loop with `INTERNAL_PAPER` or `DUAL_PAPER` execution.
+- `DUAL_PAPER`: one logical strategy action fans out to the internal and
+  Alpaca PAPER backends; the two executions count as one strategy trade.
 - `LIVE`: intentionally unavailable in this runtime.
+
+`EXECUTION_MODE` defaults explicitly to `DUAL_PAPER` in code and Compose.
+`ALPACA_PAPER_EXECUTION_ENABLED` and `ALPACA_PAPER_DRY_RUN` control whether
+the Alpaca PAPER realization is enabled. Missing or malformed values fail
+closed, and `LIVE` is rejected. Startup status exposes `execution_mode`,
+`internal_paper`, `alpaca_paper`, and `live` capabilities.
 
 ## Commands
 
@@ -60,8 +67,8 @@ SPY and TLT. It persists completed 1-minute bars, deduplicates by provider/feed
 symbol/timestamp, and reports freshness. The `live_data_validation` strategy is
 the only externally-fed strategy and is explicitly `VALIDATION_ONLY`: it uses
 fixed 5/20 completed-bar SMAs on SPY, is long-only, allocates 1% of equity, and
-routes approved intents only to the internal paper broker. TLT remains
-market-data-only. Alpaca brokerage execution is not implemented.
+routes approved intents to the configured PAPER backends in `DUAL_PAPER`.
+TLT remains market-data-only. LIVE brokerage execution is not implemented.
 
 The validation strategy warms up on 20 contiguous completed one-minute bars,
 never fills on the signal bar, and suppresses new entries ten minutes before
@@ -77,10 +84,18 @@ docker compose --profile paper run --rm paper-trader \
 ```
 
 Operational status identifies `market_data_provider=alpaca`, the selected
-feed (currently `IEX`), `execution_provider=internal_paper`, and
-`external_broker_orders_enabled=false`. The local-only kill switch is
+feed (currently `IEX`), the explicit execution capability matrix, and
+`live_enabled=false`. The local-only kill switch is
 controlled with `POST /control/kill-switch` and a JSON body such as
-`{"active":true}`. LIVE mode and Alpaca brokerage execution are unavailable.
+`{"active":true}`. The read-only operator dashboard is served at `/operator`
+and structured views are available under `/api/operator/overview`,
+`/strategies`, `/positions`, `/orders`, `/pnl`, `/risk`, `/market-data`, and
+`/audit`. It exposes no credentials and does not provide order or LIVE controls.
+
+Strategy P&L is persisted separately from the broker account ledger under the
+`strategy_pnl_ledger` state key. Logical strategy executions count once;
+broker-validation and smoke actions are excluded. Daily snapshots and the
+equity curve use `America/New_York` trading-session dates.
 
 ## Current operational host
 
