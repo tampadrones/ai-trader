@@ -17,7 +17,7 @@ services:
       OANDA_PRACTICE_EXECUTION_ENABLED: ${OANDA_PRACTICE_EXECUTION_ENABLED:-false}
       OANDA_SECRET_FILE: /run/secrets/oanda-api.txt
       OANDA_ACCOUNT_ID: ${OANDA_ACCOUNT_ID:-}
-    ports: ["${PAPER_DASHBOARD_BIND_ADDRESS:-127.0.0.1}:18090:8090"]
+    ports: ["0.0.0.0:18090:8090"]
     volumes:
       - ./data:/app/data
       - ./results:/app/results
