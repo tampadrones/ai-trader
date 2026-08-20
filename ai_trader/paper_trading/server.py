@@ -103,7 +103,7 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 content_type = "text/html; charset=utf-8"
             elif self.path.startswith("/api/operator/"):
                 resource = self.path.removeprefix("/api/operator/").rstrip("/")
-                allowed = {"overview", "strategies", "positions", "orders", "pnl", "risk", "market-data", "audit", "forex"}
+                allowed = {"overview", "strategies", "positions", "orders", "pnl", "risk", "market-data", "audit", "forex", "portfolio"}
                 if resource not in allowed:
                     self.send_error(404)
                     return

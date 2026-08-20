@@ -69,6 +69,7 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
     fx_executor = fx_status.get("executor", {})
     fx_strategy = fx_status.get("strategy", {})
     fx_records = fx_executor.get("records", [])
+    portfolio = engine.portfolio.summarize(status, fx_status)
     fx_pnl = pnl.get("asset_class_pnl", {}).get("FOREX", {
         "realized_pnl": 0.0, "unrealized_pnl": 0.0, "total_pnl": 0.0, "trade_count": 0,
     })
@@ -86,6 +87,11 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
                               "FOREX": {"status": fx_status["lifecycle"],
                                          "execution_mode": fx_status.get("execution_mode"),
                                          "halt": fx_status.get("halt", False)}},
+            "portfolio": {"reference_equity": portfolio["reference_equity"],
+                          "total_pnl": portfolio["total_pnl"],
+                          "gross_exposure": portfolio["gross_exposure"],
+                          "net_exposure": portfolio["net_exposure"],
+                          "global_halt": portfolio["global_halt"]},
         },
         "strategies": [{**strategy_status, "pnl": strategy_pnl,
                          "classification": strategy_status.get("classification", "VALIDATION_ONLY")},
@@ -121,6 +127,7 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
                    "strategy": fx_strategy, "pnl": fx_pnl,
                    "reconciliation": fx_executor.get("reconciliation", {}),
                    "halt": fx_status.get("halt", False)},
+        "portfolio": portfolio,
     }
 
 
@@ -128,5 +135,5 @@ def dashboard_html() -> bytes:
     return '''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Trader Operator</title><style>body{font:14px system-ui;background:#0b1220;color:#e5e7eb;margin:0}main{max-width:1200px;margin:auto;padding:24px}section{background:#111827;border:1px solid #263244;border-radius:10px;padding:16px;margin:12px 0}pre{white-space:pre-wrap;overflow:auto;color:#cbd5e1}.safe{color:#86efac}button{background:#1f2937;color:#e5e7eb;border:1px solid #475569;padding:8px;border-radius:6px}</style></head>
 <body><main><h1>PAPER TRADING</h1><p><span class="safe">LIVE: DISABLED</span> · Read-only operator dashboard <button id="refresh">Refresh</button> <span id="updated"></span></p>
-<section id="overview"></section><section><h2>Strategies</h2><pre id="strategies"></pre></section><section><h2>Positions</h2><pre id="positions"></pre></section><section><h2>Orders / Fills</h2><pre id="orders"></pre></section><section><h2>P&amp;L</h2><pre id="pnl"></pre></section><section><h2>Risk</h2><pre id="risk"></pre></section><section><h2>Market Data</h2><pre id="market_data"></pre></section><section><h2>FOREX · OANDA PRACTICE · EXTERNAL FX EXECUTION DISABLED</h2><pre id="forex"></pre></section><section><h2>Audit</h2><pre id="audit"></pre></section></main>
-<script>const pretty=x=>JSON.stringify(x,null,2);async function load(){const r=await fetch('/api/operator/overview');const d=await r.json();const o=d.overview;document.querySelector('#overview').innerHTML='<b>Mode:</b> '+o.execution_mode+' · <b>Market:</b> '+o.market+' · <b>Data:</b> '+(o.market_data.provider||'—')+' / '+(o.market_data.feed||'—')+' · <b>Equity:</b> '+o.account.equity+' · <b>Tracked P&amp;L:</b> '+(o.pnl.total_pnl||0);for(const k of ['strategies','positions','orders','pnl','risk','market_data','forex','audit'])document.querySelector('#'+k).textContent=pretty(d[k]);document.querySelector('#updated').textContent=new Date().toLocaleTimeString()}document.querySelector('#refresh').onclick=load;load();setInterval(load,10000);</script></body></html>'''.encode()
+<section id="overview"></section><section><h2>Total Portfolio</h2><pre id="portfolio"></pre></section><section><h2>Strategies</h2><pre id="strategies"></pre></section><section><h2>Positions</h2><pre id="positions"></pre></section><section><h2>Orders / Fills</h2><pre id="orders"></pre></section><section><h2>P&amp;L</h2><pre id="pnl"></pre></section><section><h2>Risk</h2><pre id="risk"></pre></section><section><h2>Market Data</h2><pre id="market_data"></pre></section><section><h2>FOREX · OANDA PRACTICE · EXTERNAL FX EXECUTION DISABLED</h2><pre id="forex"></pre></section><section><h2>Audit</h2><pre id="audit"></pre></section></main>
+<script>const pretty=x=>JSON.stringify(x,null,2);async function load(){const r=await fetch('/api/operator/overview');const d=await r.json();const o=d.overview;document.querySelector('#overview').innerHTML='<b>Mode:</b> '+o.execution_mode+' · <b>Market:</b> '+o.market+' · <b>Data:</b> '+(o.market_data.provider||'—')+' / '+(o.market_data.feed||'—')+' · <b>Equity:</b> '+o.account.equity+' · <b>Tracked P&amp;L:</b> '+(o.pnl.total_pnl||0);for(const k of ['portfolio','strategies','positions','orders','pnl','risk','market_data','forex','audit'])document.querySelector('#'+k).textContent=pretty(d[k]);document.querySelector('#updated').textContent=new Date().toLocaleTimeString()}document.querySelector('#refresh').onclick=load;load();setInterval(load,10000);</script></body></html>'''.encode()

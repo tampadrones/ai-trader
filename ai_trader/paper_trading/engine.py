@@ -18,6 +18,7 @@ from .dual import DualPaperExecutor
 from .execution_config import ExecutionConfig, resolve_execution_config
 from .session_calendar import trading_session_date
 from .strategy_pnl import StrategyPnlLedger
+from .portfolio import PortfolioAggregator
 
 
 class PaperTradingEngine:
@@ -55,6 +56,7 @@ class PaperTradingEngine:
             self.store, alpaca_broker,
             enabled=mode == "PAPER" and execution_mode == "DUAL_PAPER")
         self.strategy_pnl = StrategyPnlLedger(self.store, initial_equity=account.initial_cash)
+        self.portfolio = PortfolioAggregator(self.store, reference_equity=account.initial_cash)
         self.strategy_pnl.bootstrap_from_reconciliations(
             self.dual.reconciliations, equity=account.initial_cash,
         )
