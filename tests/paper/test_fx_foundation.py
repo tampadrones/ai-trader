@@ -168,6 +168,7 @@ def test_internal_fx_long_and_close_pay_ask_receive_bid_and_persist(tmp_path):
     assert broker.ledger.account.realized_pnl == pytest.approx(6.0)
     restarted = InternalFxPaperBroker(store=store)
     assert restarted.status()["positions"][pair.instrument]["quantity"] == 0
+    assert restarted.status()["positions"][pair.instrument]["asset_class"] == "FOREX"
     assert restarted.status()["fills"] == 2
     store.close()
 

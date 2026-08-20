@@ -18,7 +18,12 @@ class InternalFxPaperBroker:
         saved = store.get_state("fx_paper_ledger") if store else None
         if saved:
             account = Account(**saved["account"])
-            positions = {key: Position(**value) for key, value in saved["positions"].items()}
+            # Migrate positions written before asset-class metadata was
+            # explicit. FX broker state must never be presented as EQUITY.
+            positions = {
+                key: Position(**{**value, "asset_class": AssetClass.FOREX})
+                for key, value in saved["positions"].items()
+            }
         self.ledger = PortfolioLedger(account or Account.initialize(100_000.0), positions if saved else None)
         self.fills: dict[str, dict[str, Any]] = saved.get("fills", {}) if saved else {}
         self.open_spread_cost: dict[str, float] = saved.get("open_spread_cost", {}) if saved else {}
@@ -48,7 +53,10 @@ class InternalFxPaperBroker:
         fill = Fill(new_id("fx-fill"), key, instrument.instrument, side, float(units), price,
                     timestamp or quote.timestamp, spread_cost=spread_cost,
                     execution_model="fx_bid_ask_market", asset_class=AssetClass.FOREX)
-        position_before = self.ledger.positions.get(instrument.instrument, Position(instrument.instrument))
+        position_before = self.ledger.positions.get(
+            instrument.instrument,
+            Position(instrument.instrument, asset_class=AssetClass.FOREX),
+        )
         closing = position_before.quantity != 0 and position_before.quantity * side.sign < 0
         if closing:
             closed = min(abs(position_before.quantity), units)
@@ -65,7 +73,10 @@ class InternalFxPaperBroker:
             self.open_spread_cost[instrument.instrument] = self.open_spread_cost.get(instrument.instrument, 0.0) + (
                 fill.spread_cost if not closing else fill.spread_cost * (units - abs(position_before.quantity)) / units
             )
-        if self.ledger.positions.get(instrument.instrument, Position(instrument.instrument)).quantity == 0:
+        if self.ledger.positions.get(
+            instrument.instrument,
+            Position(instrument.instrument, asset_class=AssetClass.FOREX),
+        ).quantity == 0:
             self.open_spread_cost.pop(instrument.instrument, None)
         self.fills[key] = asdict(fill)
         self._persist()
@@ -73,7 +84,10 @@ class InternalFxPaperBroker:
 
     def close(self, *, instrument: FxInstrument, quote: FxQuote,
               timestamp: datetime | None = None, correlation_id: str | None = None) -> Fill | None:
-        position = self.ledger.positions.get(instrument.instrument, Position(instrument.instrument))
+        position = self.ledger.positions.get(
+            instrument.instrument,
+            Position(instrument.instrument, asset_class=AssetClass.FOREX),
+        )
         if position.quantity == 0:
             return None
         side = Side.SELL if position.quantity > 0 else Side.BUY
