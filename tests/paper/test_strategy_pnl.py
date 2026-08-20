@@ -37,3 +37,27 @@ def test_broker_validation_is_not_strategy_pnl(tmp_path):
                           timestamp=datetime.now(timezone.utc), equity=100000)
     assert ledger.status()["executions"] == {}
     store.close()
+
+
+def test_existing_partial_ledger_rebuilds_metrics_without_new_executions(tmp_path):
+    store = PaperStore(tmp_path / "partial.db")
+    ledger = StrategyPnlLedger(store, initial_equity=1000)
+    t0 = datetime(2026, 8, 19, 14, 0, tzinfo=timezone.utc)
+    ledger.record_logical("buy", strategy_id="live_data_validation", classification="VALIDATION_ONLY",
+                          symbol="SPY", side=Side.BUY, quantity=1, timestamp=t0, equity=1000)
+    ledger.record_logical("sell", strategy_id="live_data_validation", classification="VALIDATION_ONLY",
+                          symbol="SPY", side=Side.SELL, quantity=1, timestamp=t0, equity=1000)
+    ledger.record_fill("buy", Fill("f1", "o1", "SPY", Side.BUY, 1, 100, t0))
+    ledger.record_fill("sell", Fill("f2", "o2", "SPY", Side.SELL, 1, 101, t0))
+    ledger.data["round_trips"] = []
+    ledger.data["daily_snapshots"] = {}
+    ledger.data["equity_curve"] = []
+    ledger.data["strategies"]["live_data_validation"]["realized_pnl"] = 0.0
+    ledger._persist()
+    ledger.bootstrap_from_reconciliations({}, equity=1000)
+    state = ledger.status()
+    assert len(state["executions"]) == 2
+    assert state["strategies"]["live_data_validation"]["realized_pnl"] == 1
+    assert len(state["round_trips"]) == 1
+    assert state["daily_snapshots"]
+    store.close()

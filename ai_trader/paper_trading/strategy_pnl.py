@@ -208,7 +208,27 @@ class StrategyPnlLedger:
         self._persist()
 
     def bootstrap_from_reconciliations(self, records: dict[str, dict[str, Any]], *, equity: float) -> None:
+        # Bootstrap is intentionally safe to call on every restart.  Older
+        # runtimes could persist executions before aggregate metrics were
+        # rebuilt; repair that state without inserting any new executions.
         if self.executions:
+            for strategy_id in list(self.data["strategies"]):
+                self._rebuild_round_trips(strategy_id)
+            for strategy_id in list(self.data["strategies"]):
+                executions = [item for item in self.executions.values() if item["strategy_id"] == strategy_id]
+                fills = [item["internal"] for item in executions if item.get("internal")]
+                if not fills:
+                    continue
+                quantity = sum(float(item["quantity"]) * (1 if item["side"] == Side.BUY.value else -1)
+                               for item in executions if item.get("internal"))
+                latest = max(fills, key=lambda item: item["timestamp"])
+                self.mark_to_market(
+                    strategy_id,
+                    Position("SPY", quantity=quantity, market_price=float(latest["price"]),
+                             average_entry_price=float(latest["price"])),
+                    datetime.fromisoformat(latest["timestamp"]),
+                )
+            self._persist()
             return
         ordered = sorted(records.values(), key=lambda r: r.get("internal", {}).get("fill_time") or r.get("bar_timestamp", ""))
         for record in ordered:

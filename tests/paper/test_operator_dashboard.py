@@ -1,3 +1,5 @@
+import json
+
 from ai_trader.paper_trading.engine import PaperTradingEngine
 from ai_trader.paper_trading.operator_dashboard import build_operator_snapshot, dashboard_html
 
@@ -10,5 +12,6 @@ def test_operator_snapshot_is_read_only_and_secret_free(tmp_path):
     assert set(snapshot) == {"overview", "strategies", "positions", "orders", "pnl", "risk", "market_data", "audit"}
     assert "secret" not in str(snapshot).lower()
     assert "api_key" not in str(snapshot).lower()
+    json.dumps(snapshot)
     assert b"LIVE: DISABLED" in dashboard_html()
     engine.close()

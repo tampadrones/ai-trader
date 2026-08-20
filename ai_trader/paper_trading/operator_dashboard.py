@@ -53,6 +53,12 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
     strategy_id = strategy_status.get("strategy_id", "live_data_validation")
     strategy_pnl = pnl.get("strategies", {}).get(strategy_id, {})
     market = market_runtime.status() if market_runtime else {"provider": None, "connected": False, "symbols": {}}
+    risk_config = asdict(engine.risk.config)
+    # RiskConfig contains sets for allow-lists; operator API responses must be
+    # JSON-safe and must not expose any runtime-only objects.
+    for key in ("symbol_allowlist", "strategy_allowlist"):
+        if isinstance(risk_config.get(key), set):
+            risk_config[key] = sorted(risk_config[key])
     return {
         "overview": {
             "title": "PAPER TRADING", "live": "DISABLED", "execution_mode": status["execution_mode"],
@@ -74,7 +80,7 @@ def build_operator_snapshot(engine, market_runtime=None, brokerage_status: dict[
         "orders": [_safe_execution(record) for record in engine.dual.reconciliations.values()],
         "pnl": pnl,
         "risk": {
-            "configured": asdict(engine.risk.config), "trades_today": engine.risk.trades_today,
+            "configured": risk_config, "trades_today": engine.risk.trades_today,
             "session_date": engine.risk_session_date, "kill_switch": status["kill_switch"],
             "safe_halt": engine.dual.safe_halt, "stale_data_gate": True,
             "market_hours_gate": engine.risk.config.market_hours_only,
