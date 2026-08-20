@@ -41,7 +41,8 @@ class InternalFxPaperBroker:
         key = correlation_id or new_id("fx-exec")
         if key in self.fills:
             return Fill(**self.fills[key])
-        price = quote.ask if side is Side.BUY else quote.bid
+        price = (quote.executable_ask_for_units(units) if side is Side.BUY
+                 else quote.executable_bid_for_units(units))
         midpoint = quote.midpoint
         spread_cost = abs(price - midpoint) * units
         fill = Fill(new_id("fx-fill"), key, instrument.instrument, side, float(units), price,

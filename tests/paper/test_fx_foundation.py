@@ -6,7 +6,7 @@ import pytest
 from ai_trader.paper_trading.accounting import PortfolioLedger
 from ai_trader.paper_trading.domain import Account, AssetClass, Side
 from ai_trader.paper_trading.fx import (
-    FX_INSTRUMENTS, FxConfig, FxInstrument, FxQuote, FxExternalExecutionDisabled,
+    FX_INSTRUMENTS, FxConfig, FxInstrument, FxPriceBucket, FxQuote, FxExternalExecutionDisabled,
     convert_quote_to_account, normalize_oanda_candle, normalize_oanda_quote,
     price_difference_pips, validate_oanda_endpoint,
 )
@@ -84,8 +84,38 @@ def test_candle_preserves_bid_ask_mid_and_identity():
 
 def test_oanda_quote_normalization():
     quote = normalize_oanda_quote({"instrument": "EUR_USD", "time": "2026-08-20T12:00:00Z",
-                                   "bids": [{"price": "1.1"}], "asks": [{"price": "1.1002"}]})
+                                   "bids": [{"price": "1.1", "liquidity": 1}],
+                                   "asks": [{"price": "1.1002", "liquidity": 1}],
+                                   "closeoutBid": "1.0997", "closeoutAsk": "1.1005"})
     assert quote.bid == 1.1 and quote.ask == 1.1002
+    assert quote.closeout_bid == 1.0997 and quote.closeout_ask == 1.1005
+    assert quote.spread_pips(instrument()) == pytest.approx(2)
+    assert quote.closeout_spread_pips(instrument()) == pytest.approx(8)
+
+
+def test_oanda_executable_quote_uses_best_liquidity_not_closeout_prices():
+    quote = normalize_oanda_quote({"instrument": "EUR_USD", "time": "2026-08-20T12:00:00Z",
+                                   "bids": [{"price": "1.1000", "liquidity": 1},
+                                            {"price": "1.0999", "liquidity": 10}],
+                                   "asks": [{"price": "1.1002", "liquidity": 1},
+                                            {"price": "1.1003", "liquidity": 10}],
+                                   "closeoutBid": "1.0997", "closeoutAsk": "1.1005"})
+    assert quote.best_bid == pytest.approx(1.1)
+    assert quote.best_ask == pytest.approx(1.1002)
+    assert quote.spread_pips(instrument(), units=1) == pytest.approx(2)
+    assert quote.closeout_spread_pips(instrument()) == pytest.approx(8)
+    assert FxRiskEngine(FxRiskConfig(max_spread_pips=3)).evaluate(
+        instrument=instrument(), quote=quote, units=1)[1] == "APPROVED"
+
+
+def test_oanda_depth_is_walked_and_volume_weighted_for_larger_units():
+    quote = FxQuote("EUR_USD", datetime.now(timezone.utc), 1.1, 1.1002,
+                    bid_buckets=(FxPriceBucket(1.1, 1), FxPriceBucket(1.0999, 2)),
+                    ask_buckets=(FxPriceBucket(1.1002, 1), FxPriceBucket(1.1004, 2)))
+    assert quote.executable_bid_for_units(3) == pytest.approx((1.1 + 1.0999 * 2) / 3)
+    assert quote.executable_ask_for_units(3) == pytest.approx((1.1002 + 1.1004 * 2) / 3)
+    with pytest.raises(ValueError, match="insufficient FX quote liquidity"):
+        quote.executable_ask_for_units(4)
 
 
 def test_read_only_client_supports_get_resources_without_order_method():
@@ -97,7 +127,8 @@ def test_read_only_client_supports_get_resources_without_order_method():
         "/accounts/acct/instruments": {"instruments": [{"name": "EUR_USD", "displayPrecision": 5,
                                                            "pipLocation": -4, "minimumTradeSize": "1"}]},
         "/accounts/acct/pricing": {"prices": [{"instrument": "EUR_USD", "time": "2026-08-20T12:00:00Z",
-                                                  "bids": [{"price": "1.1"}], "asks": [{"price": "1.1002"}]}]},
+                                                  "bids": [{"price": "1.1", "liquidity": 1}],
+                                                  "asks": [{"price": "1.1002", "liquidity": 1}]}]},
         "/accounts/acct/openPositions": {"positions": []},
         "/accounts/acct/pendingOrders": {"orders": []},
     }[resource]
@@ -151,6 +182,19 @@ def test_internal_fx_short_and_close():
                  correlation_id="cover")
     assert broker.ledger.positions[pair.instrument].quantity == 0
     assert broker.ledger.account.realized_pnl == pytest.approx(6.0)
+
+
+def test_internal_fx_execution_walks_oanda_depth_for_requested_units():
+    broker = InternalFxPaperBroker(account=Account.initialize(100_000))
+    pair = instrument()
+    quote = FxQuote(pair.instrument, datetime.now(timezone.utc), 1.1, 1.1002,
+                    bid_buckets=(FxPriceBucket(1.1, 1), FxPriceBucket(1.0999, 2)),
+                    ask_buckets=(FxPriceBucket(1.1002, 1), FxPriceBucket(1.1004, 2)))
+    entry = broker.submit_market(instrument=pair, side=Side.BUY, units=3, quote=quote)
+    assert entry.price == pytest.approx((1.1002 + 1.1004 * 2) / 3)
+    close = broker.close(instrument=pair, quote=quote)
+    assert close is not None
+    assert close.price == pytest.approx((1.1 + 1.0999 * 2) / 3)
 
 
 def test_fx_sizing_and_conversion():

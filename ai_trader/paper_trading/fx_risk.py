@@ -43,7 +43,7 @@ class FxRiskEngine:
             return False, "FX_DAILY_LOSS_GUARD"
         if drawdown >= self.config.max_drawdown:
             return False, "FX_DRAWDOWN_GUARD"
-        if quote.spread_pips(instrument) > self.config.max_spread_pips:
+        if quote.spread_pips(instrument, units=units) > self.config.max_spread_pips:
             return False, "FX_EXCESSIVE_SPREAD"
         if provider_degraded:
             return False, "FX_PROVIDER_DEGRADED"
