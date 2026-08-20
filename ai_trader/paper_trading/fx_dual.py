@@ -325,6 +325,7 @@ class FxDualPaperRuntime:
         self.lifecycle, self.connected, self.last_error, self.last_success = "STOPPED", False, None, None
         self.bars_received = self.bars_deduplicated = self.incomplete_bars_skipped = 0
         self.last_quote: dict[str, Any] = {}
+        self.account_summary_data: dict[str, Any] = {}
         self._stop = __import__("threading").Event()
         self._thread = None
 
@@ -358,6 +359,7 @@ class FxDualPaperRuntime:
     def refresh(self) -> None:
         candles = self.client.candles("EUR_USD", granularity="M1", count=40)
         quotes = self.client.pricing(("EUR_USD",))
+        account = self.client.account_summary()
         if not quotes:
             raise OandaBrokerError("pricing_unavailable", "EUR_USD quote unavailable")
         quote = quotes[0]
@@ -367,6 +369,11 @@ class FxDualPaperRuntime:
                            "timestamp": quote.timestamp.isoformat(),
                            "fresh": (datetime.now(timezone.utc) - quote.timestamp).total_seconds() <= 30}
         self.connected, self.lifecycle, self.last_error = True, "RUNNING", None
+        self.account_summary_data = {
+            key: account.get(key) for key in
+            ("currency", "balance", "NAV", "marginAvailable", "marginUsed", "openTradeCount", "pendingOrderCount")
+            if key in account
+        }
         self.last_success = datetime.now(timezone.utc).isoformat()
         if self.watermark is None:
             complete = [c for c in candles if c.complete]
@@ -448,6 +455,7 @@ class FxDualPaperRuntime:
                 "execution_mode": FX_EXECUTION_MODE if self.enabled else "INTERNAL_PAPER",
                 "external_execution_enabled": False, "lifecycle": self.lifecycle,
                 "connected": self.connected, "authenticated": self.connected,
+                "account": dict(self.account_summary_data),
                 "account_selected": bool(self.client.account_id), "instrument": self.instrument.__dict__,
                 "quote": self.last_quote, "strategy": self.strategy.status(),
                 "executor": self.executor.status(), "halt": self.executor.safe_halt,
