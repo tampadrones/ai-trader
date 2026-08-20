@@ -19,9 +19,12 @@ def test_fx_strategy_has_fixed_validation_size_and_no_pyramiding():
     strategy = FxValidationStrategy()
     strategy.bootstrap([bar(i, 1.1 if i < 15 else 1.09) for i in range(20)])
     decisions = []
+    current_units = 0
     for i in range(20, 25):
-        decision, intent = strategy.on_bar(bar(i, 1.10), current_units=0 if i == 20 else 1)
+        decision, intent = strategy.on_bar(bar(i, 1.10), current_units=current_units)
         decisions.append((decision.decision, intent))
+        if intent:
+            current_units = 1
     entries = [intent for decision, intent in decisions if decision == "BUY"]
     assert len(entries) == 1
     assert entries[0].quantity == 1
