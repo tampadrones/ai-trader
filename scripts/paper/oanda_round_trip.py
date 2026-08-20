@@ -17,13 +17,12 @@ import sys
 
 from ai_trader.paper_trading.domain import Side
 from ai_trader.paper_trading.fx import FxConfig, FxInstrument
-from ai_trader.paper_trading.fx_broker import OandaBrokerError, OandaPracticeBroker, _redact
-from ai_trader.paper_trading.fx_broker import OandaBrokerSafetyError
+from ai_trader.paper_trading.oanda_broker import OandaBrokerError, OandaPracticeBroker, _redact
+from ai_trader.paper_trading.oanda_broker import OandaBrokerSafetyError
 from ai_trader.paper_trading.fx_calendar import fx_market_is_open, fx_session_date
-from ai_trader.paper_trading.fx_broker import OandaReadOnlyClient
-from ai_trader.paper_trading.fx_broker import PaperStore
+from ai_trader.paper_trading.oanda import OandaReadOnlyClient, OandaClientError
+from ai_trader.paper_trading.persistence import PaperStore
 from ai_trader.paper_trading.fx_broker import InternalFxPaperBroker
-from ai_trader.paper_trading.oanda import OandaClientError
 
 
 def _safe(value):
