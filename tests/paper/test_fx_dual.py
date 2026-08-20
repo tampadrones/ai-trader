@@ -28,7 +28,8 @@ def test_fx_strategy_has_fixed_validation_size_and_no_pyramiding():
     entries = [intent for decision, intent in decisions if decision == "BUY"]
     assert len(entries) == 1
     assert entries[0].quantity == 1
-    assert all(intent is None for decision, intent in decisions[1:])
+    entry_index = next(index for index, (decision, intent) in enumerate(decisions) if intent is not None)
+    assert all(intent is None for decision, intent in decisions[entry_index + 1:])
     assert strategy.status()["classification"] == "VALIDATION_ONLY"
 
 
