@@ -116,14 +116,17 @@ def acquire_spy(root: Path, start: datetime, end: datetime):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--root", default=os.getenv("RESEARCH_DATA_ROOT", "/mnt/storage/ai-trader/data/research"))
+    parser.add_argument("--root", default=os.getenv("RESEARCH_DATA_ROOT", "/mnt/ssd/aitrader/data/research"))
     parser.add_argument("--start")
     parser.add_argument("--end")
     parser.add_argument("--only", nargs="*")
     parser.add_argument("--skip-spy", action="store_true")
     args = parser.parse_args()
     end = datetime.fromisoformat(args.end.replace("Z", "+00:00")) if args.end else _now_end()
-    start = datetime.fromisoformat(args.start.replace("Z", "+00:00")) if args.start else end - timedelta(days=365)
+    # Keep a deterministic acquisition margin above protocol minimum coverage.
+    # The protocol requirement remains 390 calendar days; this target protects
+    # against provider boundary and completed-bar effects.
+    start = datetime.fromisoformat(args.start.replace("Z", "+00:00")) if args.start else end - timedelta(days=410)
     root = Path(args.root)
     acquire_oanda(root, start, end, only=tuple(args.only) if args.only else FX_PAIRS)
     if not args.skip_spy:

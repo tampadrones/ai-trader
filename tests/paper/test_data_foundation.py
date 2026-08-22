@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+from pathlib import Path
 
 import pytest
 
@@ -8,6 +9,15 @@ from ai_trader.research.data_foundation import (
     canonical_alpaca_rows, canonical_oanda_response, gap_report,
     validate_records,
 )
+
+
+def test_fieldvision_acquisition_request_uses_protocol_margin_and_canonical_root():
+    request = json.loads(Path("config/research_acquisition_v1_1.json").read_text())
+    assert request["expected_storage_root"] == "/mnt/ssd/aitrader/data/research"
+    assert request["minimum_calendar_days"] == 390
+    assert request["acquisition_target_calendar_days"] >= 410
+    assert request["protocol_version"] == "1.1.0"
+    assert request["protocol_fingerprint"] == "6b326577c2cdd75e81d714af340f8fda13e455594dab277f4304c2e6a3291526"
 
 
 def test_oanda_mba_components_are_retained_and_fingerprinted():

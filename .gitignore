@@ -46,6 +46,7 @@ MANIFEST
 
 .env
 /config/secrets/
+/data/research/
 recovery/
 response.txt
 

@@ -1,7 +1,8 @@
 {
+  "acquisition_target_calendar_days": 410,
   "created_at": "2026-08-21T23:04:28.503503+00:00",
   "execution_performed": false,
-  "expected_storage_root": "/mnt/storage/ai-trader/data/research",
+  "expected_storage_root": "/mnt/ssd/aitrader/data/research",
   "instruments": {
     "EQUITY": [
       {
@@ -84,5 +85,5 @@
   "protocol": "strategy-discovery-v1",
   "protocol_fingerprint": "6b326577c2cdd75e81d714af340f8fda13e455594dab277f4304c2e6a3291526",
   "protocol_version": "1.1.0",
-  "timing": "At acquisition, end is the last eligible completed provider bar and start is computed to guarantee minimum coverage."
+  "timing": "At acquisition, end is the last eligible completed provider bar and start is computed from a 410-day target to provide margin above the 390-day minimum."
 }
