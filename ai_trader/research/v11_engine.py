@@ -35,11 +35,13 @@ class HoldoutAccessError(RuntimeError):
     """Raised on any economic read at or beyond the sealed holdout boundary."""
 
 
-def run_genuine_discovery(*_args: Any, authorization: bool = False, **_kwargs: Any) -> None:
-    """Keep genuine execution behind an explicit future runner boundary."""
+def run_genuine_discovery(*args: Any, authorization: bool = False, **kwargs: Any) -> dict[str, Any]:
+    """Delegate authorized execution to the single production evaluator."""
     if not authorization:
         raise ProtocolMismatch("GENUINE_DISCOVERY_AUTHORIZATION_REQUIRED")
-    raise ProtocolMismatch("GENUINE_DISCOVERY_RUNNER_NOT_INVOKED_IN_THIS_MILESTONE")
+    from .production_execution import run_genuine_discovery as _run
+    kwargs["explicit_authorization"] = True
+    return _run(*args, **kwargs)
 
 
 def _canonical(value: Any) -> str:
