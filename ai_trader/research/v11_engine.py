@@ -35,9 +35,11 @@ class HoldoutAccessError(RuntimeError):
     """Raised on any economic read at or beyond the sealed holdout boundary."""
 
 
-def run_genuine_discovery(*_args: Any, **_kwargs: Any) -> None:
-    """Explicit lock for this implementation milestone."""
-    raise ProtocolMismatch("GENUINE_DISCOVERY_DISABLED_DURING_ENGINE_VALIDATION")
+def run_genuine_discovery(*_args: Any, authorization: bool = False, **_kwargs: Any) -> None:
+    """Keep genuine execution behind an explicit future runner boundary."""
+    if not authorization:
+        raise ProtocolMismatch("GENUINE_DISCOVERY_AUTHORIZATION_REQUIRED")
+    raise ProtocolMismatch("GENUINE_DISCOVERY_RUNNER_NOT_INVOKED_IN_THIS_MILESTONE")
 
 
 def _canonical(value: Any) -> str:

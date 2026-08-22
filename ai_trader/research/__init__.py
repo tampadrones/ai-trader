@@ -4,9 +4,13 @@ from .discovery import (Candidate, DiscoveryEngine, DiscoveryStore, FamilyDefini
                         enumerate_candidates, initial_families, simulate_family, validate_external_proposal)
 from .v11_engine import (HoldoutAccessError, ProtocolMismatch, V11ExecutionPreflight, calendar_folds,
                          enumerate_v11_candidates, load_protocol, protocol_metadata_dry_run)
+from .real_bar import RealBarDatasetAdapter, RealBarEvaluationAdapter, RealDatasetBinding, RealDatasetError
+from .real_preflight import authorize_genuine_discovery, validate_real_preflight
 
 __all__ = ["DatasetManifest", "ResearchEngine", "ResearchStore", "ShadowPaperAdapter", "StrategyDefinition", "StrategyRegistry",
            "Candidate", "DiscoveryEngine", "DiscoveryStore", "FamilyDefinition", "FamilyRegistry",
                        "enumerate_candidates", "initial_families", "simulate_family", "validate_external_proposal"]
 __all__ += ["HoldoutAccessError", "ProtocolMismatch", "V11ExecutionPreflight", "calendar_folds",
-            "enumerate_v11_candidates", "load_protocol", "protocol_metadata_dry_run"]
+            "enumerate_v11_candidates", "load_protocol", "protocol_metadata_dry_run",
+            "RealBarDatasetAdapter", "RealBarEvaluationAdapter", "RealDatasetBinding", "RealDatasetError", "validate_real_preflight",
+            "authorize_genuine_discovery"]

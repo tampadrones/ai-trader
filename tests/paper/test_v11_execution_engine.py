@@ -93,7 +93,7 @@ def test_preflight_rejects_truncated_universe():
 
 
 def test_genuine_discovery_is_explicitly_locked():
-    with pytest.raises(ProtocolMismatch, match="GENUINE_DISCOVERY_DISABLED"):
+    with pytest.raises(ProtocolMismatch, match="GENUINE_DISCOVERY_AUTHORIZATION_REQUIRED"):
         run_genuine_discovery()
 
 
