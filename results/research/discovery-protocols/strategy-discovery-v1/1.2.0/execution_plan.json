@@ -1,0 +1,83 @@
+{
+  "candidate_counts": {
+    "EQ_BREAKOUT@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 60,
+      "raw_parameter_combinations": 60,
+      "valid_instrument_hypotheses": 42,
+      "valid_parameter_combinations": 42
+    },
+    "EQ_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 32,
+      "raw_parameter_combinations": 32,
+      "valid_instrument_hypotheses": 32,
+      "valid_parameter_combinations": 32
+    },
+    "EQ_TREND_MA@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 20,
+      "raw_parameter_combinations": 20,
+      "valid_instrument_hypotheses": 19,
+      "valid_parameter_combinations": 19
+    },
+    "EQ_VOLATILITY_FILTERED_TREND@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 48,
+      "raw_parameter_combinations": 48,
+      "valid_instrument_hypotheses": 48,
+      "valid_parameter_combinations": 48
+    },
+    "FX_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 300,
+      "raw_parameter_combinations": 60,
+      "valid_instrument_hypotheses": 210,
+      "valid_parameter_combinations": 42
+    },
+    "FX_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 160,
+      "raw_parameter_combinations": 32,
+      "valid_instrument_hypotheses": 160,
+      "valid_parameter_combinations": 32
+    },
+    "FX_TREND_MA@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 100,
+      "raw_parameter_combinations": 20,
+      "valid_instrument_hypotheses": 95,
+      "valid_parameter_combinations": 19
+    },
+    "FX_VOLATILITY_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 240,
+      "raw_parameter_combinations": 48,
+      "valid_instrument_hypotheses": 240,
+      "valid_parameter_combinations": 48
+    }
+  },
+  "candidate_identity": [
+    "protocol",
+    "family",
+    "family_version",
+    "instrument",
+    "active_parameters",
+    "dataset_id",
+    "dataset_fingerprint",
+    "execution_policy"
+  ],
+  "holdout": "SEALED",
+  "ranking": {
+    "holdout_used": false,
+    "keys": [
+      "BASE_OOS_EXPECTANCY_DESC",
+      "1.50X_OOS_EXPECTANCY_DESC",
+      "BASE_MAX_DRAWDOWN_ASC",
+      "NEIGHBOR_PASS_RATE_DESC",
+      "CLOSED_OOS_ROUND_TRIPS_DESC",
+      "CANDIDATE_ID_ASC"
+    ],
+    "method": "LEXICOGRAPHIC_ELIGIBLE_ONLY"
+  }
+}

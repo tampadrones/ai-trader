@@ -1,0 +1,12 @@
+{
+  "bh_q": 0.1,
+  "permutation_p_value": "OOS_trade_return_sequence",
+  "population": "actual instrument-candidate hypotheses",
+  "role": "DIAGNOSTIC_ONLY",
+  "scopes": [
+    "family_instrument",
+    "family_across_instruments",
+    "asset_class",
+    "global_protocol"
+  ]
+}

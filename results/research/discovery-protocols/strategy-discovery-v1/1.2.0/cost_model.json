@@ -1,0 +1,17 @@
+{
+  "FX_LONG": {
+    "entry": "next_eligible_ask_open",
+    "exit": "next_eligible_bid_open"
+  },
+  "SPY_LONG": {
+    "base_friction": "open*0.0002",
+    "entry": "next_eligible_IEX_open",
+    "exit": "next_eligible_IEX_open",
+    "stress_multipliers": [
+      1.0,
+      1.25,
+      1.5,
+      2.0
+    ]
+  }
+}

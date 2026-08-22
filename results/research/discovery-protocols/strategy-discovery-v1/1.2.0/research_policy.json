@@ -1,0 +1,17 @@
+{
+  "fold_economic_policy": {
+    "equity_start": 1.0,
+    "oos_starts_flat": true,
+    "open_at_fold_end": "MARK_ONLY_NO_REALIZED_PNL_NO_ROUND_TRIP_NO_CARRY",
+    "trade_return": "(exit-entry)/entry"
+  },
+  "signal_policy": {
+    "EQUITY_signal_price": "raw IEX OHLCV",
+    "FX_signal_price": "canonical MID OHLC",
+    "completed_bar_only": true,
+    "directionality": "LONG_ONLY",
+    "execution": "next_eligible_bar_open",
+    "rolling_extrema_exclude_current_bar": true
+  },
+  "version": "research-v1.2"
+}

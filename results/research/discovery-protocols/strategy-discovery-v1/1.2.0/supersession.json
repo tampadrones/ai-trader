@@ -1,0 +1,12 @@
+{
+  "classification": "PRE_EXECUTION_INVALID_UNDERSPECIFIED",
+  "holdout_observed": false,
+  "profitability_evidence_used": false,
+  "real_candidate_economics_observed": false,
+  "real_candidates_evaluated_before_supersession": 0,
+  "reasons": [
+    "FROZEN_FAMILY_SEMANTICS_UNDERSPECIFIED",
+    "FX_HYPOTHESIS_DOUBLE_EXPANSION"
+  ],
+  "superseded_protocol": "strategy-discovery-v1/1.1.0"
+}

@@ -1,0 +1,19 @@
+{
+  "definitions": {
+    "HIGH_VOL": "ATR20/close >= 1.5 * trailing_median(ATR20/close,60)",
+    "LOW_VOL": "ATR20/close <= 0.5 * trailing_median(ATR20/close,60)",
+    "RANGE": "all other sufficient-history bars",
+    "TREND_DOWN": "close<SMA20 and SMA20<SMA20[-1]",
+    "TREND_UP": "close>SMA20 and SMA20>SMA20[-1]"
+  },
+  "insufficient_history": "UNCERTAIN",
+  "optimization_input": false,
+  "priority": [
+    "HIGH_VOL",
+    "LOW_VOL",
+    "TREND_UP",
+    "TREND_DOWN",
+    "RANGE"
+  ],
+  "role": "DIAGNOSTIC_ONLY"
+}

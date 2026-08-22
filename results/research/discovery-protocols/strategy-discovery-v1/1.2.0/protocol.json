@@ -1,0 +1,929 @@
+{
+  "atr_policy": {
+    "initialization": "arithmetic_mean_of_first_n_valid_TR",
+    "smoothing": "Wilder_recursive((n-1)*previous_ATR+TR)/n",
+    "true_range": "max(high-low,abs(high-prev_close),abs(low-prev_close))"
+  },
+  "baseline_policy": {
+    "EQUITY": [
+      "BUY_AND_HOLD_SPY"
+    ],
+    "all": [
+      "NO_TRADE_CASH"
+    ]
+  },
+  "candidate_counts": {
+    "EQ_BREAKOUT@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 60,
+      "raw_parameter_combinations": 60,
+      "valid_instrument_hypotheses": 42,
+      "valid_parameter_combinations": 42
+    },
+    "EQ_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 32,
+      "raw_parameter_combinations": 32,
+      "valid_instrument_hypotheses": 32,
+      "valid_parameter_combinations": 32
+    },
+    "EQ_TREND_MA@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 20,
+      "raw_parameter_combinations": 20,
+      "valid_instrument_hypotheses": 19,
+      "valid_parameter_combinations": 19
+    },
+    "EQ_VOLATILITY_FILTERED_TREND@1.0.0": {
+      "instrument_count": 1,
+      "raw_instrument_hypotheses": 48,
+      "raw_parameter_combinations": 48,
+      "valid_instrument_hypotheses": 48,
+      "valid_parameter_combinations": 48
+    },
+    "FX_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 300,
+      "raw_parameter_combinations": 60,
+      "valid_instrument_hypotheses": 210,
+      "valid_parameter_combinations": 42
+    },
+    "FX_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 160,
+      "raw_parameter_combinations": 32,
+      "valid_instrument_hypotheses": 160,
+      "valid_parameter_combinations": 32
+    },
+    "FX_TREND_MA@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 100,
+      "raw_parameter_combinations": 20,
+      "valid_instrument_hypotheses": 95,
+      "valid_parameter_combinations": 19
+    },
+    "FX_VOLATILITY_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "raw_instrument_hypotheses": 240,
+      "raw_parameter_combinations": 48,
+      "valid_instrument_hypotheses": 240,
+      "valid_parameter_combinations": 48
+    }
+  },
+  "candidate_identity": [
+    "protocol",
+    "family",
+    "family_version",
+    "instrument",
+    "active_parameters",
+    "dataset_id",
+    "dataset_fingerprint",
+    "execution_policy"
+  ],
+  "classification": "EXECUTABLE_PRE_RESULT_SPECIFICATION",
+  "compute_budget": {
+    "max_candidates_per_family_instrument": 300,
+    "max_instrument_candidates": 4680,
+    "max_parallel_workers": 1,
+    "max_parameter_templates": 1080,
+    "max_total_evaluated_hypotheses": 4680,
+    "method": "GRID",
+    "runtime_limit_per_candidate_seconds": 300
+  },
+  "cost_model": {
+    "EQUITY": {
+      "adjustment": "raw",
+      "feed": "IEX",
+      "fill": "next_bar_open",
+      "limitations": "IEX_is_not_consolidated_NBBO",
+      "provider": "Alpaca",
+      "slippage_bps": 1.0,
+      "spread_proxy_bps": 1.0
+    },
+    "FX": {
+      "base_cost": "historical_bid_ask_spread",
+      "entry": "ask",
+      "long_exit": "bid",
+      "short_cover": "ask",
+      "short_entry": "bid",
+      "slippage": "deterministic_stress_multiplier"
+    },
+    "levels": [
+      "BASE",
+      "1.25X",
+      "1.50X",
+      "2.00X"
+    ],
+    "required_survival": "1.50X"
+  },
+  "created_at": "2026-08-22T19:45:54.031237+00:00",
+  "dataset_requirements": {
+    "EQUITY": {
+      "adjustment": "raw",
+      "complete_only": true,
+      "conceptual_target": "approximately 12-13 months",
+      "feed": "IEX",
+      "gap_policy": "NYSE_calendar_sessions",
+      "granularity": "1Min",
+      "minimum_calendar_days": 390,
+      "minimum_usable_bars": 75000,
+      "provider": "Alpaca"
+    },
+    "FOREX": {
+      "complete_only": true,
+      "conceptual_target": "approximately 12-13 months",
+      "gap_policy": "canonical_expected_vs_unexpected",
+      "granularity": "M1",
+      "minimum_calendar_days": 390,
+      "minimum_usable_bars": 100000,
+      "price_components": [
+        "mid",
+        "bid",
+        "ask"
+      ],
+      "provider": "OANDA"
+    }
+  },
+  "diagnostics": {
+    "bootstrap_iterations": 1000,
+    "permutation_iterations": 1000,
+    "role": "DESCRIPTIVE_RISK_EVIDENCE_ONLY",
+    "seed_inputs": [
+      "protocol_fingerprint",
+      "run_id",
+      "candidate_id",
+      "diagnostic_name"
+    ],
+    "trade_sequence_monte_carlo_iterations": 1000
+  },
+  "embargo_warmup_policy": {
+    "boundary": "warmup and embargo removed from each fold",
+    "warmup": "family maximum lookback"
+  },
+  "execution": {
+    "LIVE": false,
+    "broker_dependencies": false,
+    "final_holdout_evaluated_during_planning": false
+  },
+  "execution_policy": {
+    "FX_LONG": {
+      "entry": "next_eligible_ask_open",
+      "exit": "next_eligible_bid_open"
+    },
+    "SPY_LONG": {
+      "base_friction": "open*0.0002",
+      "entry": "next_eligible_IEX_open",
+      "exit": "next_eligible_IEX_open",
+      "stress_multipliers": [
+        1.0,
+        1.25,
+        1.5,
+        2.0
+      ]
+    }
+  },
+  "families": [
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "execution_assumptions": {},
+      "family_id": "FX_TREND_MA",
+      "granularity": "1m",
+      "parameter_space": {
+        "fast": [
+          5,
+          10,
+          20,
+          30,
+          50
+        ],
+        "slow": [
+          50,
+          100,
+          150,
+          200
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "conditional_parameter_space": {
+        "rule": "atr_period is active only when volatility_filter=true; false branch has one identity",
+        "volatility_filter": {
+          "false": {
+            "atr_period": "EXCLUDED_FROM_IDENTITY"
+          },
+          "true": {
+            "atr_period": [
+              14,
+              28
+            ]
+          }
+        }
+      },
+      "execution_assumptions": {},
+      "family_id": "FX_BREAKOUT",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120,
+          240
+        ],
+        "volatility_filter": [
+          false,
+          true
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "execution_assumptions": {},
+      "family_id": "FX_MEAN_REVERSION",
+      "granularity": "1m",
+      "parameter_space": {
+        "entry_z": [
+          1.0,
+          1.5,
+          2.0,
+          2.5
+        ],
+        "exit_z": [
+          0.0,
+          0.5
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 120
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "execution_assumptions": {},
+      "family_id": "FX_VOLATILITY_BREAKOUT",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "breakout_multiplier": [
+          1.0,
+          1.5,
+          2.0
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "exit_semantics": [
+          "CROSSUNDER",
+          "ATR_TRAIL"
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 60
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "execution_assumptions": {},
+      "family_id": "EQ_TREND_MA",
+      "granularity": "1m",
+      "parameter_space": {
+        "fast": [
+          5,
+          10,
+          20,
+          30,
+          50
+        ],
+        "slow": [
+          50,
+          100,
+          150,
+          200
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "conditional_parameter_space": {
+        "rule": "atr_period is active only when volatility_filter=true; false branch has one identity",
+        "volatility_filter": {
+          "false": {
+            "atr_period": "EXCLUDED_FROM_IDENTITY"
+          },
+          "true": {
+            "atr_period": [
+              14,
+              28
+            ]
+          }
+        }
+      },
+      "execution_assumptions": {},
+      "family_id": "EQ_BREAKOUT",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120,
+          240
+        ],
+        "volatility_filter": [
+          false,
+          true
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "execution_assumptions": {},
+      "family_id": "EQ_MEAN_REVERSION",
+      "granularity": "1m",
+      "parameter_space": {
+        "entry_z": [
+          1.0,
+          1.5,
+          2.0,
+          2.5
+        ],
+        "exit_z": [
+          0.0,
+          0.5
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 120
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "execution_assumptions": {},
+      "family_id": "EQ_VOLATILITY_FILTERED_TREND",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "breakout_multiplier": [
+          1.0,
+          1.5,
+          2.0
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "exit_semantics": [
+          "CROSSUNDER",
+          "ATR_TRAIL"
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 60
+    }
+  ],
+  "feasibility_examples": {
+    "fx_365_days": {
+      "calendar": "FX_24X5",
+      "calendar_closures": "expected market closures are handled by canonical session validation",
+      "constructible_folds": 5,
+      "dataset_end": "2026-01-01T00:00:00+00:00",
+      "dataset_start": "2025-01-01T00:00:00+00:00",
+      "embargo_days": 2,
+      "folds": [
+        {
+          "oos_end": "2025-07-05T00:00:00+00:00",
+          "oos_start": "2025-06-05T00:00:00+00:00",
+          "train_end": "2025-05-02T00:00:00+00:00",
+          "train_start": "2025-01-02T00:00:00+00:00",
+          "validation_end": "2025-06-03T00:00:00+00:00",
+          "validation_start": "2025-05-04T00:00:00+00:00",
+          "warmup_start": "2025-01-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-08-04T00:00:00+00:00",
+          "oos_start": "2025-07-05T00:00:00+00:00",
+          "train_end": "2025-06-01T00:00:00+00:00",
+          "train_start": "2025-02-01T00:00:00+00:00",
+          "validation_end": "2025-07-03T00:00:00+00:00",
+          "validation_start": "2025-06-03T00:00:00+00:00",
+          "warmup_start": "2025-01-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-09-03T00:00:00+00:00",
+          "oos_start": "2025-08-04T00:00:00+00:00",
+          "train_end": "2025-07-01T00:00:00+00:00",
+          "train_start": "2025-03-03T00:00:00+00:00",
+          "validation_end": "2025-08-02T00:00:00+00:00",
+          "validation_start": "2025-07-03T00:00:00+00:00",
+          "warmup_start": "2025-03-02T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-10-03T00:00:00+00:00",
+          "oos_start": "2025-09-03T00:00:00+00:00",
+          "train_end": "2025-07-31T00:00:00+00:00",
+          "train_start": "2025-04-02T00:00:00+00:00",
+          "validation_end": "2025-09-01T00:00:00+00:00",
+          "validation_start": "2025-08-02T00:00:00+00:00",
+          "warmup_start": "2025-04-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-11-02T00:00:00+00:00",
+          "oos_start": "2025-10-03T00:00:00+00:00",
+          "train_end": "2025-08-30T00:00:00+00:00",
+          "train_start": "2025-05-02T00:00:00+00:00",
+          "validation_end": "2025-10-01T00:00:00+00:00",
+          "validation_start": "2025-09-01T00:00:00+00:00",
+          "warmup_start": "2025-05-01T00:00:00+00:00"
+        }
+      ],
+      "holdout_end": "2026-01-01T00:00:00+00:00",
+      "holdout_start": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_end": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_start": "2025-01-01T00:00:00+00:00",
+      "required_folds": 5,
+      "valid": true,
+      "warmup_bars": 240,
+      "warmup_days": 1
+    },
+    "fx_366_days": {
+      "calendar": "FX_24X5",
+      "calendar_closures": "expected market closures are handled by canonical session validation",
+      "constructible_folds": 5,
+      "dataset_end": "2025-01-01T00:00:00+00:00",
+      "dataset_start": "2024-01-01T00:00:00+00:00",
+      "embargo_days": 2,
+      "folds": [
+        {
+          "oos_end": "2024-07-04T00:00:00+00:00",
+          "oos_start": "2024-06-04T00:00:00+00:00",
+          "train_end": "2024-05-01T00:00:00+00:00",
+          "train_start": "2024-01-02T00:00:00+00:00",
+          "validation_end": "2024-06-02T00:00:00+00:00",
+          "validation_start": "2024-05-03T00:00:00+00:00",
+          "warmup_start": "2024-01-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-08-03T00:00:00+00:00",
+          "oos_start": "2024-07-04T00:00:00+00:00",
+          "train_end": "2024-05-31T00:00:00+00:00",
+          "train_start": "2024-02-01T00:00:00+00:00",
+          "validation_end": "2024-07-02T00:00:00+00:00",
+          "validation_start": "2024-06-02T00:00:00+00:00",
+          "warmup_start": "2024-01-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-09-02T00:00:00+00:00",
+          "oos_start": "2024-08-03T00:00:00+00:00",
+          "train_end": "2024-06-30T00:00:00+00:00",
+          "train_start": "2024-03-02T00:00:00+00:00",
+          "validation_end": "2024-08-01T00:00:00+00:00",
+          "validation_start": "2024-07-02T00:00:00+00:00",
+          "warmup_start": "2024-03-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-10-02T00:00:00+00:00",
+          "oos_start": "2024-09-02T00:00:00+00:00",
+          "train_end": "2024-07-30T00:00:00+00:00",
+          "train_start": "2024-04-01T00:00:00+00:00",
+          "validation_end": "2024-08-31T00:00:00+00:00",
+          "validation_start": "2024-08-01T00:00:00+00:00",
+          "warmup_start": "2024-03-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-11-01T00:00:00+00:00",
+          "oos_start": "2024-10-02T00:00:00+00:00",
+          "train_end": "2024-08-29T00:00:00+00:00",
+          "train_start": "2024-05-01T00:00:00+00:00",
+          "validation_end": "2024-09-30T00:00:00+00:00",
+          "validation_start": "2024-08-31T00:00:00+00:00",
+          "warmup_start": "2024-04-30T00:00:00+00:00"
+        }
+      ],
+      "holdout_end": "2025-01-01T00:00:00+00:00",
+      "holdout_start": "2024-11-07T02:24:00+00:00",
+      "pre_holdout_end": "2024-11-07T02:24:00+00:00",
+      "pre_holdout_start": "2024-01-01T00:00:00+00:00",
+      "required_folds": 5,
+      "valid": true,
+      "warmup_bars": 240,
+      "warmup_days": 1
+    },
+    "spy_12_month_calendar": {
+      "calendar": "NYSE",
+      "calendar_closures": "expected market closures are handled by canonical session validation",
+      "constructible_folds": 5,
+      "dataset_end": "2026-01-01T00:00:00+00:00",
+      "dataset_start": "2025-01-01T00:00:00+00:00",
+      "embargo_days": 2,
+      "folds": [
+        {
+          "oos_end": "2025-07-05T00:00:00+00:00",
+          "oos_start": "2025-06-05T00:00:00+00:00",
+          "train_end": "2025-05-02T00:00:00+00:00",
+          "train_start": "2025-01-02T00:00:00+00:00",
+          "validation_end": "2025-06-03T00:00:00+00:00",
+          "validation_start": "2025-05-04T00:00:00+00:00",
+          "warmup_start": "2025-01-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-08-04T00:00:00+00:00",
+          "oos_start": "2025-07-05T00:00:00+00:00",
+          "train_end": "2025-06-01T00:00:00+00:00",
+          "train_start": "2025-02-01T00:00:00+00:00",
+          "validation_end": "2025-07-03T00:00:00+00:00",
+          "validation_start": "2025-06-03T00:00:00+00:00",
+          "warmup_start": "2025-01-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-09-03T00:00:00+00:00",
+          "oos_start": "2025-08-04T00:00:00+00:00",
+          "train_end": "2025-07-01T00:00:00+00:00",
+          "train_start": "2025-03-03T00:00:00+00:00",
+          "validation_end": "2025-08-02T00:00:00+00:00",
+          "validation_start": "2025-07-03T00:00:00+00:00",
+          "warmup_start": "2025-03-02T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-10-03T00:00:00+00:00",
+          "oos_start": "2025-09-03T00:00:00+00:00",
+          "train_end": "2025-07-31T00:00:00+00:00",
+          "train_start": "2025-04-02T00:00:00+00:00",
+          "validation_end": "2025-09-01T00:00:00+00:00",
+          "validation_start": "2025-08-02T00:00:00+00:00",
+          "warmup_start": "2025-04-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-11-02T00:00:00+00:00",
+          "oos_start": "2025-10-03T00:00:00+00:00",
+          "train_end": "2025-08-30T00:00:00+00:00",
+          "train_start": "2025-05-02T00:00:00+00:00",
+          "validation_end": "2025-10-01T00:00:00+00:00",
+          "validation_start": "2025-09-01T00:00:00+00:00",
+          "warmup_start": "2025-05-01T00:00:00+00:00"
+        }
+      ],
+      "holdout_end": "2026-01-01T00:00:00+00:00",
+      "holdout_start": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_end": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_start": "2025-01-01T00:00:00+00:00",
+      "required_folds": 5,
+      "valid": true,
+      "warmup_bars": 240,
+      "warmup_days": 1
+    }
+  },
+  "fingerprint": "2648dd67f1345207804cc561b18d7f050da8728831400d3d0ad6117c7b2831ab",
+  "fold_economic_policy": {
+    "equity_start": 1.0,
+    "oos_starts_flat": true,
+    "open_at_fold_end": "MARK_ONLY_NO_REALIZED_PNL_NO_ROUND_TRIP_NO_CARRY",
+    "trade_return": "(exit-entry)/entry"
+  },
+  "hard_gates": {
+    "cost_robustness_required_level": "1.50X",
+    "data_quality": "zero_unresolved_conflicts_and_required_fields",
+    "data_sufficient": {
+      "family_warmup_feasible": true,
+      "min_usable_bars": {
+        "EQUITY": 75000,
+        "FOREX": 100000
+      },
+      "min_walk_forward_folds": 5,
+      "span_days": 390
+    },
+    "max_normalized_oos_drawdown": {
+      "less_than_or_equal": 0.25
+    },
+    "max_single_fold_profit_fraction": {
+      "basis": "positive_compounded_fold_profit",
+      "less_than_or_equal": 0.6
+    },
+    "min_closed_round_trips": 30,
+    "min_positive_expectancy_fold_fraction": {
+      "fraction": 0.6,
+      "rounding": "ceil",
+      "six_fold_minimum": 4
+    },
+    "min_round_trips_per_fold": 3,
+    "no_lookahead": true,
+    "parameter_neighbor_pass_rate": {
+      "greater_than_or_equal": 0.5,
+      "zero_neighbors": "FAIL"
+    },
+    "positive_oos_expectancy": {
+      "strictly_greater_than": 0
+    }
+  },
+  "holdout_observed_before_change": false,
+  "instrument_candidate_hypothesis_count": 960,
+  "instrument_universe": {
+    "EQUITY": [
+      "SPY"
+    ],
+    "FOREX": [
+      "EUR_USD",
+      "GBP_USD",
+      "USD_JPY",
+      "AUD_USD",
+      "USD_CAD"
+    ]
+  },
+  "multiple_testing": {
+    "bh_q": 0.1,
+    "permutation_p_value": "OOS_trade_return_sequence",
+    "population": "actual instrument-candidate hypotheses",
+    "role": "DIAGNOSTIC_ONLY",
+    "scopes": [
+      "family_instrument",
+      "family_across_instruments",
+      "asset_class",
+      "global_protocol"
+    ]
+  },
+  "parameter_accounting": {
+    "derivation": "five FX instruments are included in candidate identity; SPY has one instrument",
+    "fx_template_ordinal": "REMOVED",
+    "proposed_unexpanded_totals": {
+      "raw": 960,
+      "valid": 846
+    },
+    "unit": "one parameter/instrument combination",
+    "verified_instrument_expanded_totals": {
+      "raw": 960,
+      "valid": 846
+    }
+  },
+  "parameter_template_count": 320,
+  "profitability_evidence_used": false,
+  "protocol_id": "strategy-discovery-v1",
+  "protocol_version": "1.2.0",
+  "ranking": {
+    "holdout_used": false,
+    "keys": [
+      "BASE_OOS_EXPECTANCY_DESC",
+      "1.50X_OOS_EXPECTANCY_DESC",
+      "BASE_MAX_DRAWDOWN_ASC",
+      "NEIGHBOR_PASS_RATE_DESC",
+      "CLOSED_OOS_ROUND_TRIPS_DESC",
+      "CANDIDATE_ID_ASC"
+    ],
+    "method": "LEXICOGRAPHIC_ELIGIBLE_ONLY"
+  },
+  "real_candidates_observed_before_change": 0,
+  "real_strategy_results_observed_before_change": false,
+  "regime_policy": {
+    "definitions": {
+      "HIGH_VOL": "ATR20/close >= 1.5 * trailing_median(ATR20/close,60)",
+      "LOW_VOL": "ATR20/close <= 0.5 * trailing_median(ATR20/close,60)",
+      "RANGE": "all other sufficient-history bars",
+      "TREND_DOWN": "close<SMA20 and SMA20<SMA20[-1]",
+      "TREND_UP": "close>SMA20 and SMA20>SMA20[-1]"
+    },
+    "insufficient_history": "UNCERTAIN",
+    "optimization_input": false,
+    "priority": [
+      "HIGH_VOL",
+      "LOW_VOL",
+      "TREND_UP",
+      "TREND_DOWN",
+      "RANGE"
+    ],
+    "role": "DIAGNOSTIC_ONLY"
+  },
+  "research_policy_version": "research-v1.2",
+  "runtime_estimation": {
+    "benchmark": {
+      "100k_bars_seconds_measured": 68.653,
+      "30k_bars_seconds_measured": 21.923,
+      "370k_bars_seconds_projected_linear": 254.0,
+      "370k_projection_was_not_completed": true,
+      "representative_families": [
+        "FX_TREND_MA",
+        "FX_BREAKOUT",
+        "FX_MEAN_REVERSION"
+      ]
+    },
+    "economic_results": false,
+    "fixture_candidate_seconds": 0.0493,
+    "method": "synthetic representative benchmarks only",
+    "projected_full_workload": {
+      "basis": "370k linear projection, 14 passes per hypothesis for five folds/cost/neighbor diagnostics",
+      "four_worker_seconds_idealized": 1197000,
+      "one_worker_seconds": 4788000,
+      "parallelism_frozen_to": 1,
+      "two_worker_seconds_idealized": 2394000
+    },
+    "workload": {
+      "cost_stress_evaluations": 80600,
+      "cost_stress_levels": 4,
+      "economic_interpretation": false,
+      "fold_evaluations": 20150,
+      "neighbor_evaluations_per_candidate": 5,
+      "robustness_evaluations": 20150,
+      "valid_hypotheses": 4030,
+      "walk_forward_folds": 5
+    }
+  },
+  "score_weights": {
+    "cost_robustness": 0.15,
+    "drawdown": 0.15,
+    "oos_expectancy": 0.3,
+    "parameter_robustness": 0.1,
+    "sample_sufficiency": 0.1,
+    "walk_forward_stability": 0.2
+  },
+  "semantic_audit": {
+    "all_active_parameters": "EXACT_EXECUTABLE_SEMANTICS",
+    "ambiguous_fields": [],
+    "holdout": "SEALED",
+    "multiple_testing": "DIAGNOSTIC_ONLY",
+    "ranking": "EXACT_EXECUTABLE_SEMANTICS",
+    "regime": "DIAGNOSTIC_ONLY"
+  },
+  "shadow_policy": {
+    "activation": "explicit_future_milestone_only",
+    "active": false,
+    "requirements": [
+      "hard_gates",
+      "walk_forward",
+      "cost_stress",
+      "parameter_robustness",
+      "final_holdout",
+      "sample_sufficiency"
+    ]
+  },
+  "signal_policy": {
+    "EQUITY_signal_price": "raw IEX OHLCV",
+    "FX_signal_price": "canonical MID OHLC",
+    "completed_bar_only": true,
+    "directionality": "LONG_ONLY",
+    "execution": "next_eligible_bar_open",
+    "rolling_extrema_exclude_current_bar": true
+  },
+  "split_policy": {
+    "boundaries": "derive_from_actual_timestamps_and_calendar",
+    "discovery_pool_fraction": 0.85,
+    "embargo_days": 2,
+    "feasibility_required": true,
+    "final_holdout_fraction": 0.15,
+    "minimum_useful_folds": 5,
+    "oos_days": 30,
+    "step_days": 30,
+    "train_days": 120,
+    "validation_days": 30,
+    "warmup_policy": "maximum family lookback converted to calendar/session-aware warmup"
+  },
+  "supersedes": "strategy-discovery-v1/1.1.0",
+  "supersession_reason": "PRE_EXECUTION_SPECIFICATION_COMPLETION",
+  "valid_instrument_candidate_hypothesis_count": 846,
+  "valid_parameter_template_count": 282
+}
