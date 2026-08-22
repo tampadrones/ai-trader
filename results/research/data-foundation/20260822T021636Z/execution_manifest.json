@@ -1,0 +1,63 @@
+{
+  "code_commit": "2d407cb11a0b38a0ec13636fda49bcfd116c404c",
+  "created_at": "2026-08-22T02:16:39.976255+00:00",
+  "datasets": [
+    {
+      "dataset_id": "oanda-EUR_USD-M1-0c7f72e35319c599",
+      "fingerprint": "17a91b43b93d549d29fdd504c99754edb39409d49df58f2a1f92c9b5ccc785b4",
+      "granularity": "M1",
+      "instrument": "EUR_USD",
+      "provider": "oanda"
+    },
+    {
+      "dataset_id": "oanda-GBP_USD-M1-1a72cee672268f3e",
+      "fingerprint": "5985b9bb92909fad9202482adc005b1eb38d896667bd2eaf8e8276276c5fddb9",
+      "granularity": "M1",
+      "instrument": "GBP_USD",
+      "provider": "oanda"
+    },
+    {
+      "dataset_id": "oanda-USD_JPY-M1-95acec3ffce27a75",
+      "fingerprint": "b2c10372b622b5bb7c8073e0fd6ebdee1d9da88298bfeec56925f684b68259f3",
+      "granularity": "M1",
+      "instrument": "USD_JPY",
+      "provider": "oanda"
+    },
+    {
+      "dataset_id": "oanda-AUD_USD-M1-412671b87045deb7",
+      "fingerprint": "3285cfdf77b0fb3f7935638d8db6925bcba13393d57c19adfdbc71955d206dfc",
+      "granularity": "M1",
+      "instrument": "AUD_USD",
+      "provider": "oanda"
+    },
+    {
+      "dataset_id": "oanda-USD_CAD-M1-3cf266f082d1954b",
+      "fingerprint": "51df6bcd30e1c1a4b004f8dc79371ff1c058b3f69097c0e1f1aa868c13e87c6c",
+      "granularity": "M1",
+      "instrument": "USD_CAD",
+      "provider": "oanda"
+    },
+    {
+      "dataset_id": "alpaca-SPY-1Min-47d45c6cd9440c16",
+      "fingerprint": "6ef891bf0c63dbaf63983f8cb267c676feb1d85cec5b9b76b13323fb059b110c",
+      "granularity": "1Min",
+      "instrument": "SPY",
+      "provider": "alpaca"
+    },
+    {
+      "dataset_id": "alpaca-SPY-1Day-215a8516d2174814",
+      "fingerprint": "08a44b19180f454e8b0ee8dd44ac514b91b778d4b8cda19a03c638050ca63989",
+      "granularity": "1Day",
+      "instrument": "SPY",
+      "provider": "alpaca"
+    }
+  ],
+  "executed": false,
+  "holdout": "SEALED",
+  "manifest_type": "FUTURE_DISCOVERY_EXECUTION",
+  "protocol_fingerprint": "6b326577c2cdd75e81d714af340f8fda13e455594dab277f4304c2e6a3291526",
+  "protocol_id": "strategy-discovery-v1",
+  "protocol_version": "1.1.0",
+  "raw_hypotheses": 4680,
+  "valid_hypotheses": 4030
+}
