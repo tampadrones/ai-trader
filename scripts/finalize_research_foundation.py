@@ -65,6 +65,13 @@ def _dataset(root: Path, provider: str, instrument: str, granularity: str) -> di
     }
 
 
+def _write_immutable(path: Path, content: str) -> None:
+    if path.exists() and path.read_text(encoding="utf-8") != content:
+        raise SystemExit(f"immutable foundation artifact conflict: {path}")
+    if not path.exists():
+        path.write_text(content, encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default="/mnt/ssd/aitrader/data/research")
@@ -85,7 +92,9 @@ def main() -> None:
     connection.close()
     if quick_check != "ok":
         raise SystemExit("research database quick_check failed")
-    created = datetime.now(timezone.utc).isoformat()
+    existing_manifest = output / "execution_manifest.json"
+    existing = _load(existing_manifest) if existing_manifest.exists() else {}
+    created = existing.get("created_at") or datetime.now(timezone.utc).isoformat()
     execution = {
         "manifest_type": "FUTURE_DISCOVERY_EXECUTION",
         "created_at": created,
@@ -110,12 +119,12 @@ def main() -> None:
         "research_db": {"path": str(db), "quick_check": quick_check},
         "datasets": datasets,
     }
-    (output / "execution_manifest.json").write_text(json.dumps(execution, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    (output / "foundation_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    _write_immutable(output / "execution_manifest.json", json.dumps(execution, indent=2, sort_keys=True) + "\n")
+    _write_immutable(output / "foundation_report.json", json.dumps(report, indent=2, sort_keys=True) + "\n")
     lines = ["# Fieldvision Research Data Foundation", "", "Classification: **FIELDVISION_RESEARCH_DATA_FOUNDATION_READY**", "", f"Protocol fingerprint: `{PROTOCOL_FINGERPRINT}`", "Holdout: **SEALED / UNOPENED**", "Discovery executed: **NO**", "Broker orders: Alpaca 0, OANDA 0, internal 0", "", "## Datasets", ""]
     for item in datasets:
         lines.extend([f"### {item['instrument']} {item['granularity']}", "", f"- Dataset ID: `{item['dataset_id']}`", f"- Provider/feed: `{item['provider']}` / `{item.get('feed')}`", f"- Coverage: `{item['actual_start']}` to `{item['actual_end']}` ({item['calendar_span_days']:.3f} days)", f"- Bars: `{item['bar_count']}`", f"- Fingerprint: `{item['canonical_fingerprint']}`", f"- Expected/unexpected gaps: `{item['expected_gap_count']}` / `{item['unexpected_gap_count']}` (classified)", f"- Conflicts/duplicates: `{item['conflict_count']}` / `{item['duplicate_count']}`", f"- Constructible folds: `{item['constructible_folds']}`", ""])
-    (output / "FOUNDATION_REPORT.md").write_text("\n".join(lines), encoding="utf-8")
+    _write_immutable(output / "FOUNDATION_REPORT.md", "\n".join(lines))
     print(json.dumps({"output": str(output), "datasets": len(datasets), "quick_check": quick_check, "executed": False}, sort_keys=True))
 
 
