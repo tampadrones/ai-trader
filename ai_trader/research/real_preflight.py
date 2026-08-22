@@ -9,6 +9,7 @@ from .real_bar import RealBarDatasetAdapter, RealDatasetError
 from .v11_engine import (EXPECTED_FINGERPRINT, HOLDOUT_SEALED, ProtocolMismatch,
                          VALID_HYPOTHESES, V11ExecutionPreflight, enumerate_v11_candidates,
                          validate_execution_manifest)
+from .v12_engine import EXPECTED_V12_FINGERPRINT, enumerate_v12_candidates
 
 
 def load_dataset_bindings(manifest: dict[str, Any]) -> dict[str, dict[str, str]]:
@@ -22,9 +23,18 @@ def load_dataset_bindings(manifest: dict[str, Any]) -> dict[str, dict[str, str]]
 def validate_real_preflight(*, protocol: dict[str, Any], execution_manifest: dict[str, Any],
                             data_root: str | Path, protocol_path: str | Path,
                             operator_authorized: bool = False) -> dict[str, Any]:
-    errors = validate_execution_manifest(execution_manifest, protocol)
-    if protocol.get("fingerprint") != EXPECTED_FINGERPRINT:
-        errors.append("protocol_fingerprint")
+    if protocol.get("protocol_version") == "1.2.0":
+        errors: list[str] = []
+        if protocol.get("fingerprint") != EXPECTED_V12_FINGERPRINT:
+            errors.append("protocol_fingerprint")
+        if execution_manifest.get("protocol_fingerprint") not in {None, protocol.get("fingerprint")}:
+            errors.append("manifest_protocol_fingerprint")
+        if execution_manifest.get("raw_hypotheses", 960) != 960 or execution_manifest.get("valid_hypotheses", 846) != 846:
+            errors.append("candidate_counts")
+    else:
+        errors = validate_execution_manifest(execution_manifest, protocol)
+        if protocol.get("fingerprint") != EXPECTED_FINGERPRINT:
+            errors.append("protocol_fingerprint")
     bindings = load_dataset_bindings(execution_manifest)
     adapters: dict[str, RealBarDatasetAdapter] = {}
     for instrument, binding in bindings.items():
@@ -41,7 +51,7 @@ def validate_real_preflight(*, protocol: dict[str, Any], execution_manifest: dic
         errors.append("required_dataset_count")
     candidates = []
     if not errors:
-        candidates, _ = enumerate_v11_candidates(protocol, bindings)
+        candidates, _ = (enumerate_v12_candidates(protocol, bindings) if protocol.get("protocol_version") == "1.2.0" else enumerate_v11_candidates(protocol, bindings))
         fold_counts = {instrument: adapters[instrument].fold_windows(protocol)["constructible_folds"] for instrument in adapters}
         if any(count < 6 for count in fold_counts.values()):
             errors.append("constructible_folds")

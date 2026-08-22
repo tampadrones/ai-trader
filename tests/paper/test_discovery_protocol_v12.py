@@ -1,6 +1,8 @@
 import hashlib
 import json
 from pathlib import Path
+from ai_trader.research.v12_engine import enumerate_v12_candidates, generate_v12_neighbors, load_protocol_v12
+from ai_trader.research.production_execution import TradeSpec, _reprice
 
 
 ROOT = Path("results/research/discovery-protocols/strategy-discovery-v1")
@@ -72,3 +74,36 @@ def test_v12_all_family_counts_are_instrument_expanded():
     for identity, (raw, valid) in expected.items():
         item = protocol["candidate_counts"][next(k for k in protocol["candidate_counts"] if k.startswith(identity + "@"))]
         assert (item["raw_instrument_hypotheses"], item["valid_instrument_hypotheses"]) == (raw, valid)
+
+
+def test_v12_production_enumerator_is_846_unique_without_template_ordinals():
+    protocol = load_protocol_v12(V12)
+    instruments = ["EUR_USD", "GBP_USD", "USD_JPY", "AUD_USD", "USD_CAD", "SPY"]
+    bindings = {instrument: {"dataset_id": f"{instrument}-fixture", "dataset_fingerprint": "a" * 64} for instrument in instruments}
+    candidates, report = enumerate_v12_candidates(protocol, bindings)
+    assert report["raw_hypotheses"] == 960
+    assert len(candidates) == 846
+    assert len({candidate.candidate_id for candidate in candidates}) == 846
+    assert all("template_ordinal" not in candidate.candidate_id for candidate in candidates)
+
+
+def test_v12_neighbors_are_real_conditional_grid_neighbors():
+    protocol = load_protocol_v12(V12)
+    bindings = {instrument: {"dataset_id": f"{instrument}-fixture", "dataset_fingerprint": "a" * 64}
+                for instrument in ["EUR_USD", "GBP_USD", "USD_JPY", "AUD_USD", "USD_CAD", "SPY"]}
+    candidates, _ = enumerate_v12_candidates(protocol, bindings)
+    breakout = next(item for item in candidates if item.family_id == "FX_BREAKOUT" and not item.parameters["volatility_filter"])
+    neighbors = generate_v12_neighbors(breakout, protocol, bindings)
+    assert neighbors
+    assert all("atr_period" not in item.parameters or item.parameters["volatility_filter"] for item in neighbors)
+    assert len({item.candidate_id for item in neighbors}) == len(neighbors)
+
+
+def test_v12_cost_repricing_changes_prices_not_signal_identity():
+    spec = TradeSpec("c", 0, "EUR_USD", "LONG", "t", "e", "x",
+                     1.1000, 1.0998, 1.1002, 1.1010, 1.1008, 1.1012, "signal")
+    base = _reprice(spec, 1.0)
+    stress = _reprice(spec, 1.5)
+    assert base[0] < stress[0]
+    assert base[1] > stress[1]
+    assert base[2] != stress[2]
