@@ -153,6 +153,20 @@ class PaperStore:
             result.append(MarketBar(**item))
         return result
 
+    def all_market_bars(self, symbol: str) -> list[Any]:
+        """Return the authoritative canonical bars for a symbol in time order."""
+        rows = self.conn.execute(
+            "SELECT payload FROM market_bars WHERE symbol=? ORDER BY timestamp ASC",
+            (symbol,),
+        ).fetchall()
+        result = []
+        from .domain import MarketBar
+        for row in rows:
+            item = json.loads(row[0])["bar"]
+            item["timestamp"] = datetime.fromisoformat(item["timestamp"])
+            result.append(MarketBar(**item))
+        return result
+
     def transaction(self):
         return self.conn
 

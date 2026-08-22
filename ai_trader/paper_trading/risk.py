@@ -86,6 +86,6 @@ class RiskEngine:
             return reject("RISK_MAX_NET_EXPOSURE")
         if c.stale_data_limit_seconds >= 0:
             age = (datetime.now(timezone.utc) - bar.timestamp).total_seconds()
-            if age > c.stale_data_limit_seconds and bar.timestamp.date() == datetime.now(timezone.utc).date():
+            if age > c.stale_data_limit_seconds:
                 return reject("RISK_STALE_MARKET_DATA")
         return RiskDecision(new_id("risk"), intent.intent_id, bar.timestamp, True, "APPROVED", c.as_dict())

@@ -1,0 +1,17 @@
+{
+  "assessment": "MULTIPLE_TESTING_RISK always reported",
+  "bh_scope": "scope-specific where valid; no unqualified global p-value",
+  "bootstrap_iterations": 1000,
+  "bootstrap_scope": "candidate and family/instrument result distributions",
+  "denominator": "actual instrument-candidate hypotheses",
+  "monte_carlo_scope": "trade sequences within candidate",
+  "permutation_iterations": 1000,
+  "permutation_scope": "candidate return sequences within declared scope",
+  "scopes": [
+    "family_instrument",
+    "family_across_instruments",
+    "asset_class",
+    "global_protocol"
+  ],
+  "trade_sequence_monte_carlo_iterations": 1000
+}

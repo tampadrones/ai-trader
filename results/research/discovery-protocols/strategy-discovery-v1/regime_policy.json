@@ -1,0 +1,12 @@
+{
+  "classifier": "transparent trend/volatility classifier",
+  "labels": [
+    "TREND_UP",
+    "TREND_DOWN",
+    "RANGE",
+    "HIGH_VOL",
+    "LOW_VOL",
+    "UNCERTAIN"
+  ],
+  "optimization_input": false
+}

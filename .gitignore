@@ -46,6 +46,8 @@ MANIFEST
 
 .env
 /config/secrets/
+recovery/
+response.txt
 
 # Installer logs
 pip-log.txt
@@ -137,6 +139,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.venv-tlt/
 env/
 venv/
 ENV/

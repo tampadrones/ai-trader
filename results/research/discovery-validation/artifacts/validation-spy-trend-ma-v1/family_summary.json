@@ -1,0 +1,1 @@
+{"baseline":{"NO_TRADE_CASH":{"realized_return":0.0,"trade_count":0}},"classification":"ALL_REJECTED","discovery_run_id":"validation-spy-trend-ma-v1","eligible":0,"evaluated":4,"fixture_label":"PIPELINE_VALIDATION_ONLY","generated":4,"invalid":0,"multiple_test_count":4,"oos_protection":"selection uses validation before OOS; ranking only after freeze","rejected":4,"valid":4}

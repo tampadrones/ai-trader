@@ -1,0 +1,26 @@
+{
+  "EQUITY": {
+    "adjustment": "raw",
+    "feed": "IEX",
+    "fill": "next_bar_open",
+    "limitations": "IEX_is_not_consolidated_NBBO",
+    "provider": "Alpaca",
+    "slippage_bps": 1.0,
+    "spread_proxy_bps": 1.0
+  },
+  "FX": {
+    "base_cost": "historical_bid_ask_spread",
+    "entry": "ask",
+    "long_exit": "bid",
+    "short_cover": "ask",
+    "short_entry": "bid",
+    "slippage": "deterministic_stress_multiplier"
+  },
+  "levels": [
+    "BASE",
+    "1.25X",
+    "1.50X",
+    "2.00X"
+  ],
+  "required_survival": "1.50X"
+}

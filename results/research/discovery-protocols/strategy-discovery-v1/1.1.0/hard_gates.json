@@ -1,0 +1,21 @@
+{
+  "cost_robustness_required_level": "1.50X",
+  "data_quality": "zero_unresolved_conflicts_and_required_fields",
+  "data_sufficient": {
+    "family_warmup_feasible": true,
+    "min_usable_bars": {
+      "EQUITY": 75000,
+      "FOREX": 100000
+    },
+    "min_walk_forward_folds": 5,
+    "span_days": 390
+  },
+  "max_normalized_oos_drawdown": 0.25,
+  "max_single_fold_profit_fraction": 0.6,
+  "min_closed_round_trips": 30,
+  "min_positive_expectancy_fold_fraction": 0.6,
+  "min_round_trips_per_fold": 3,
+  "no_lookahead": true,
+  "parameter_neighbor_pass_rate": 0.5,
+  "positive_oos_expectancy": true
+}

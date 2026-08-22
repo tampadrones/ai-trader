@@ -1,0 +1,8 @@
+{
+  "assessment": "MULTIPLE_TESTING_RISK always reported",
+  "bootstrap_iterations": 1000,
+  "fdr_diagnostic": "Benjamini-Hochberg q=0.10 where valid",
+  "hypothesis_count": "all raw combinations across all frozen families and instruments",
+  "permutation_iterations": 1000,
+  "trade_sequence_monte_carlo_iterations": 1000
+}

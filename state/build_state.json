@@ -1,6 +1,6 @@
 {
   "phase": "deterministic_complete_rl_skipped_rejected",
-  "workspace": "/mnt/ssd/ai-trader-fx-dev",
+  "workspace": "/mnt/ssd/aitrader",
   "branch": "feature/fx-month-end-rebalance",
   "upstream_base_sha": "7681fe331fb638beab1ae20d3552c802bbaa9174",
   "deterministic_freeze_sha": "491a4cfde05b7433d2eae4b1ccf3e897d4644134",

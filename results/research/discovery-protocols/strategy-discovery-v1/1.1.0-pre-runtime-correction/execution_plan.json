@@ -1,0 +1,269 @@
+{
+  "budgets": {
+    "max_candidates_per_family_instrument": 300,
+    "max_instrument_candidates": 4680,
+    "max_parallel_workers": 1,
+    "max_parameter_templates": 1080,
+    "max_total_evaluated_hypotheses": 4680,
+    "method": "GRID",
+    "runtime_limit_per_candidate_seconds": 300
+  },
+  "candidate_counts": {
+    "EQ_BREAKOUT@1.0.0": {
+      "instrument_count": 1,
+      "invalid_parameter_templates": 24,
+      "raw_instrument_hypotheses": 80,
+      "raw_parameter_templates": 80,
+      "valid_instrument_hypotheses": 56,
+      "valid_parameter_templates": 56
+    },
+    "EQ_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 1,
+      "invalid_parameter_templates": 0,
+      "raw_instrument_hypotheses": 32,
+      "raw_parameter_templates": 32,
+      "valid_instrument_hypotheses": 32,
+      "valid_parameter_templates": 32
+    },
+    "EQ_TREND_MA@1.0.0": {
+      "instrument_count": 1,
+      "invalid_parameter_templates": 1,
+      "raw_instrument_hypotheses": 20,
+      "raw_parameter_templates": 20,
+      "valid_instrument_hypotheses": 19,
+      "valid_parameter_templates": 19
+    },
+    "EQ_VOLATILITY_FILTERED_TREND@1.0.0": {
+      "instrument_count": 1,
+      "invalid_parameter_templates": 0,
+      "raw_instrument_hypotheses": 48,
+      "raw_parameter_templates": 48,
+      "valid_instrument_hypotheses": 48,
+      "valid_parameter_templates": 48
+    },
+    "FX_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "invalid_parameter_templates": 120,
+      "raw_instrument_hypotheses": 2000,
+      "raw_parameter_templates": 400,
+      "valid_instrument_hypotheses": 1400,
+      "valid_parameter_templates": 280
+    },
+    "FX_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 5,
+      "invalid_parameter_templates": 0,
+      "raw_instrument_hypotheses": 800,
+      "raw_parameter_templates": 160,
+      "valid_instrument_hypotheses": 800,
+      "valid_parameter_templates": 160
+    },
+    "FX_TREND_MA@1.0.0": {
+      "instrument_count": 5,
+      "invalid_parameter_templates": 5,
+      "raw_instrument_hypotheses": 500,
+      "raw_parameter_templates": 100,
+      "valid_instrument_hypotheses": 475,
+      "valid_parameter_templates": 95
+    },
+    "FX_VOLATILITY_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "invalid_parameter_templates": 0,
+      "raw_instrument_hypotheses": 1200,
+      "raw_parameter_templates": 240,
+      "valid_instrument_hypotheses": 1200,
+      "valid_parameter_templates": 240
+    }
+  },
+  "dry_run": "metadata_only",
+  "feasibility": {
+    "fx_365_days": {
+      "calendar": "FX_24X5",
+      "calendar_closures": "expected market closures are handled by canonical session validation",
+      "constructible_folds": 5,
+      "dataset_end": "2026-01-01T00:00:00+00:00",
+      "dataset_start": "2025-01-01T00:00:00+00:00",
+      "embargo_days": 2,
+      "folds": [
+        {
+          "oos_end": "2025-07-05T00:00:00+00:00",
+          "oos_start": "2025-06-05T00:00:00+00:00",
+          "train_end": "2025-05-02T00:00:00+00:00",
+          "train_start": "2025-01-02T00:00:00+00:00",
+          "validation_end": "2025-06-03T00:00:00+00:00",
+          "validation_start": "2025-05-04T00:00:00+00:00",
+          "warmup_start": "2025-01-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-08-04T00:00:00+00:00",
+          "oos_start": "2025-07-05T00:00:00+00:00",
+          "train_end": "2025-06-01T00:00:00+00:00",
+          "train_start": "2025-02-01T00:00:00+00:00",
+          "validation_end": "2025-07-03T00:00:00+00:00",
+          "validation_start": "2025-06-03T00:00:00+00:00",
+          "warmup_start": "2025-01-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-09-03T00:00:00+00:00",
+          "oos_start": "2025-08-04T00:00:00+00:00",
+          "train_end": "2025-07-01T00:00:00+00:00",
+          "train_start": "2025-03-03T00:00:00+00:00",
+          "validation_end": "2025-08-02T00:00:00+00:00",
+          "validation_start": "2025-07-03T00:00:00+00:00",
+          "warmup_start": "2025-03-02T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-10-03T00:00:00+00:00",
+          "oos_start": "2025-09-03T00:00:00+00:00",
+          "train_end": "2025-07-31T00:00:00+00:00",
+          "train_start": "2025-04-02T00:00:00+00:00",
+          "validation_end": "2025-09-01T00:00:00+00:00",
+          "validation_start": "2025-08-02T00:00:00+00:00",
+          "warmup_start": "2025-04-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-11-02T00:00:00+00:00",
+          "oos_start": "2025-10-03T00:00:00+00:00",
+          "train_end": "2025-08-30T00:00:00+00:00",
+          "train_start": "2025-05-02T00:00:00+00:00",
+          "validation_end": "2025-10-01T00:00:00+00:00",
+          "validation_start": "2025-09-01T00:00:00+00:00",
+          "warmup_start": "2025-05-01T00:00:00+00:00"
+        }
+      ],
+      "holdout_end": "2026-01-01T00:00:00+00:00",
+      "holdout_start": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_end": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_start": "2025-01-01T00:00:00+00:00",
+      "required_folds": 5,
+      "valid": true,
+      "warmup_bars": 240,
+      "warmup_days": 1
+    },
+    "fx_366_days": {
+      "calendar": "FX_24X5",
+      "calendar_closures": "expected market closures are handled by canonical session validation",
+      "constructible_folds": 5,
+      "dataset_end": "2025-01-01T00:00:00+00:00",
+      "dataset_start": "2024-01-01T00:00:00+00:00",
+      "embargo_days": 2,
+      "folds": [
+        {
+          "oos_end": "2024-07-04T00:00:00+00:00",
+          "oos_start": "2024-06-04T00:00:00+00:00",
+          "train_end": "2024-05-01T00:00:00+00:00",
+          "train_start": "2024-01-02T00:00:00+00:00",
+          "validation_end": "2024-06-02T00:00:00+00:00",
+          "validation_start": "2024-05-03T00:00:00+00:00",
+          "warmup_start": "2024-01-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-08-03T00:00:00+00:00",
+          "oos_start": "2024-07-04T00:00:00+00:00",
+          "train_end": "2024-05-31T00:00:00+00:00",
+          "train_start": "2024-02-01T00:00:00+00:00",
+          "validation_end": "2024-07-02T00:00:00+00:00",
+          "validation_start": "2024-06-02T00:00:00+00:00",
+          "warmup_start": "2024-01-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-09-02T00:00:00+00:00",
+          "oos_start": "2024-08-03T00:00:00+00:00",
+          "train_end": "2024-06-30T00:00:00+00:00",
+          "train_start": "2024-03-02T00:00:00+00:00",
+          "validation_end": "2024-08-01T00:00:00+00:00",
+          "validation_start": "2024-07-02T00:00:00+00:00",
+          "warmup_start": "2024-03-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-10-02T00:00:00+00:00",
+          "oos_start": "2024-09-02T00:00:00+00:00",
+          "train_end": "2024-07-30T00:00:00+00:00",
+          "train_start": "2024-04-01T00:00:00+00:00",
+          "validation_end": "2024-08-31T00:00:00+00:00",
+          "validation_start": "2024-08-01T00:00:00+00:00",
+          "warmup_start": "2024-03-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2024-11-01T00:00:00+00:00",
+          "oos_start": "2024-10-02T00:00:00+00:00",
+          "train_end": "2024-08-29T00:00:00+00:00",
+          "train_start": "2024-05-01T00:00:00+00:00",
+          "validation_end": "2024-09-30T00:00:00+00:00",
+          "validation_start": "2024-08-31T00:00:00+00:00",
+          "warmup_start": "2024-04-30T00:00:00+00:00"
+        }
+      ],
+      "holdout_end": "2025-01-01T00:00:00+00:00",
+      "holdout_start": "2024-11-07T02:24:00+00:00",
+      "pre_holdout_end": "2024-11-07T02:24:00+00:00",
+      "pre_holdout_start": "2024-01-01T00:00:00+00:00",
+      "required_folds": 5,
+      "valid": true,
+      "warmup_bars": 240,
+      "warmup_days": 1
+    },
+    "spy_12_month_calendar": {
+      "calendar": "NYSE",
+      "calendar_closures": "expected market closures are handled by canonical session validation",
+      "constructible_folds": 5,
+      "dataset_end": "2026-01-01T00:00:00+00:00",
+      "dataset_start": "2025-01-01T00:00:00+00:00",
+      "embargo_days": 2,
+      "folds": [
+        {
+          "oos_end": "2025-07-05T00:00:00+00:00",
+          "oos_start": "2025-06-05T00:00:00+00:00",
+          "train_end": "2025-05-02T00:00:00+00:00",
+          "train_start": "2025-01-02T00:00:00+00:00",
+          "validation_end": "2025-06-03T00:00:00+00:00",
+          "validation_start": "2025-05-04T00:00:00+00:00",
+          "warmup_start": "2025-01-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-08-04T00:00:00+00:00",
+          "oos_start": "2025-07-05T00:00:00+00:00",
+          "train_end": "2025-06-01T00:00:00+00:00",
+          "train_start": "2025-02-01T00:00:00+00:00",
+          "validation_end": "2025-07-03T00:00:00+00:00",
+          "validation_start": "2025-06-03T00:00:00+00:00",
+          "warmup_start": "2025-01-31T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-09-03T00:00:00+00:00",
+          "oos_start": "2025-08-04T00:00:00+00:00",
+          "train_end": "2025-07-01T00:00:00+00:00",
+          "train_start": "2025-03-03T00:00:00+00:00",
+          "validation_end": "2025-08-02T00:00:00+00:00",
+          "validation_start": "2025-07-03T00:00:00+00:00",
+          "warmup_start": "2025-03-02T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-10-03T00:00:00+00:00",
+          "oos_start": "2025-09-03T00:00:00+00:00",
+          "train_end": "2025-07-31T00:00:00+00:00",
+          "train_start": "2025-04-02T00:00:00+00:00",
+          "validation_end": "2025-09-01T00:00:00+00:00",
+          "validation_start": "2025-08-02T00:00:00+00:00",
+          "warmup_start": "2025-04-01T00:00:00+00:00"
+        },
+        {
+          "oos_end": "2025-11-02T00:00:00+00:00",
+          "oos_start": "2025-10-03T00:00:00+00:00",
+          "train_end": "2025-08-30T00:00:00+00:00",
+          "train_start": "2025-05-02T00:00:00+00:00",
+          "validation_end": "2025-10-01T00:00:00+00:00",
+          "validation_start": "2025-09-01T00:00:00+00:00",
+          "warmup_start": "2025-05-01T00:00:00+00:00"
+        }
+      ],
+      "holdout_end": "2026-01-01T00:00:00+00:00",
+      "holdout_start": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_end": "2025-11-07T06:00:00+00:00",
+      "pre_holdout_start": "2025-01-01T00:00:00+00:00",
+      "required_folds": 5,
+      "valid": true,
+      "warmup_bars": 240,
+      "warmup_days": 1
+    }
+  }
+}

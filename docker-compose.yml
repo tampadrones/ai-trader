@@ -6,6 +6,7 @@ services:
     command: ["python", "-m", "ai_trader.paper_trading.server", "--mode", "PAPER", "--market-data", "alpaca", "--state", "/app/state/paper_trader/paper.db"]
     environment:
       AI_TRADER_GIT_SHA: ${AI_TRADER_GIT_SHA:-unknown}
+      AI_TRADER_IMAGE_ID: ${AI_TRADER_IMAGE_ID:-unknown}
       ALPACA_SECRET_FILE: /run/secrets/alpaca-api.txt
       ALPACA_BROKER_BASE_URL: ${ALPACA_BROKER_BASE_URL:-}
       ALPACA_PAPER_EXECUTION_ENABLED: ${ALPACA_PAPER_EXECUTION_ENABLED:-false}
@@ -18,6 +19,10 @@ services:
       OANDA_SECRET_FILE: /run/secrets/oanda-api.txt
       OANDA_ACCOUNT_ID: ${OANDA_ACCOUNT_ID:-}
       FX_EXECUTION_MODE: ${FX_EXECUTION_MODE:-DISABLED}
+      RETIRE_VALIDATION_STRATEGIES: ${RETIRE_VALIDATION_STRATEGIES:-true}
+      RESEARCH_DB_PATH: ${RESEARCH_DB_PATH:-/app/results/research/research.db}
+      RESEARCH_REGISTRY_PATH: ${RESEARCH_REGISTRY_PATH:-/app/results/research/research.db}
+      AI_TRADER_STORAGE_ROOT: ${AI_TRADER_STORAGE_ROOT:-/mnt/storage}
     ports: ["0.0.0.0:18090:8090"]
     volumes:
       - ./data:/app/data
@@ -25,6 +30,9 @@ services:
       - ./logs:/app/logs
       - ./state:/app/state
       - ./config:/app/config:ro
+      # The application validates the mount and sentinel; Docker creating an
+      # absent bind source is therefore not sufficient to start execution.
+      - ${AI_TRADER_STORAGE_HOST_ROOT:-/mnt/storage/ai-trader}:/mnt/storage
       - ${ALPACA_HOST_SECRET_FILE:-/dev/null}:/run/secrets/alpaca-api.txt:ro
       - ${OANDA_HOST_SECRET_FILE:-/dev/null}:/run/secrets/oanda-api.txt:ro
     restart: unless-stopped

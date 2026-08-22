@@ -1,1 +1,2 @@
-pandas-market-calendars==5.4.0
+# Paper/runtime layer is the canonical active base.
+-r requirements-base.txt

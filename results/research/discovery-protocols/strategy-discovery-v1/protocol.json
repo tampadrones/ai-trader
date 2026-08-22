@@ -1,0 +1,583 @@
+{
+  "baseline_policy": {
+    "EQUITY": [
+      "BUY_AND_HOLD_SPY"
+    ],
+    "all": [
+      "NO_TRADE_CASH"
+    ]
+  },
+  "candidate_counts": {
+    "EQ_BREAKOUT@1.0.0": {
+      "instrument_count": 1,
+      "invalid_combinations": 24,
+      "raw_combinations": 80,
+      "universe_invalid_combinations": 24,
+      "universe_raw_combinations": 80,
+      "universe_valid_combinations": 56,
+      "valid_combinations": 56
+    },
+    "EQ_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 1,
+      "invalid_combinations": 0,
+      "raw_combinations": 32,
+      "universe_invalid_combinations": 0,
+      "universe_raw_combinations": 32,
+      "universe_valid_combinations": 32,
+      "valid_combinations": 32
+    },
+    "EQ_TREND_MA@1.0.0": {
+      "instrument_count": 1,
+      "invalid_combinations": 1,
+      "raw_combinations": 20,
+      "universe_invalid_combinations": 1,
+      "universe_raw_combinations": 20,
+      "universe_valid_combinations": 19,
+      "valid_combinations": 19
+    },
+    "EQ_VOLATILITY_FILTERED_TREND@1.0.0": {
+      "instrument_count": 1,
+      "invalid_combinations": 0,
+      "raw_combinations": 48,
+      "universe_invalid_combinations": 0,
+      "universe_raw_combinations": 48,
+      "universe_valid_combinations": 48,
+      "valid_combinations": 48
+    },
+    "FX_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "invalid_combinations": 24,
+      "raw_combinations": 80,
+      "universe_invalid_combinations": 120,
+      "universe_raw_combinations": 400,
+      "universe_valid_combinations": 280,
+      "valid_combinations": 56
+    },
+    "FX_MEAN_REVERSION@1.0.0": {
+      "instrument_count": 5,
+      "invalid_combinations": 0,
+      "raw_combinations": 32,
+      "universe_invalid_combinations": 0,
+      "universe_raw_combinations": 160,
+      "universe_valid_combinations": 160,
+      "valid_combinations": 32
+    },
+    "FX_TREND_MA@1.0.0": {
+      "instrument_count": 5,
+      "invalid_combinations": 1,
+      "raw_combinations": 20,
+      "universe_invalid_combinations": 5,
+      "universe_raw_combinations": 100,
+      "universe_valid_combinations": 95,
+      "valid_combinations": 19
+    },
+    "FX_VOLATILITY_BREAKOUT@1.0.0": {
+      "instrument_count": 5,
+      "invalid_combinations": 0,
+      "raw_combinations": 48,
+      "universe_invalid_combinations": 0,
+      "universe_raw_combinations": 240,
+      "universe_valid_combinations": 240,
+      "valid_combinations": 48
+    }
+  },
+  "compute_budget": {
+    "max_candidates_per_family": 300,
+    "max_parallel_workers": 1,
+    "max_total_candidates": 1000,
+    "method": "GRID",
+    "runtime_limit_per_candidate_seconds": 300
+  },
+  "cost_model": {
+    "EQUITY": {
+      "adjustment": "raw",
+      "feed": "IEX",
+      "fill": "next_bar_open",
+      "limitations": "IEX_is_not_consolidated_NBBO",
+      "provider": "Alpaca",
+      "slippage_bps": 1.0,
+      "spread_proxy_bps": 1.0
+    },
+    "FX": {
+      "base_cost": "historical_bid_ask_spread",
+      "entry": "ask",
+      "long_exit": "bid",
+      "short_cover": "ask",
+      "short_entry": "bid",
+      "slippage": "deterministic_stress_multiplier"
+    },
+    "levels": [
+      "BASE",
+      "1.25X",
+      "1.50X",
+      "2.00X"
+    ],
+    "required_survival": "1.50X"
+  },
+  "created_at": "2026-08-21T13:41:37.782304+00:00",
+  "dataset_requirements": {
+    "EQUITY": {
+      "adjustment": "raw",
+      "complete_only": true,
+      "feed": "IEX",
+      "gap_policy": "NYSE_calendar_sessions",
+      "granularity": "1Min",
+      "minimum_usable_bars": 75000,
+      "provider": "Alpaca",
+      "span_days": 330
+    },
+    "FOREX": {
+      "complete_only": true,
+      "gap_policy": "canonical_expected_vs_unexpected",
+      "granularity": "M1",
+      "minimum_usable_bars": 100000,
+      "price_components": [
+        "mid",
+        "bid",
+        "ask"
+      ],
+      "provider": "OANDA",
+      "span_days": 330
+    }
+  },
+  "decision_states": {
+    "candidate": [
+      "INVALID",
+      "DATA_INSUFFICIENT",
+      "REJECTED",
+      "DISCOVERY_ELIGIBLE"
+    ],
+    "family": [
+      "NO_VALID_CANDIDATES",
+      "DATA_INSUFFICIENT",
+      "ALL_REJECTED",
+      "CANDIDATES_ELIGIBLE"
+    ],
+    "protocol": [
+      "NO_DISCOVERY_CANDIDATES"
+    ]
+  },
+  "embargo_warmup_policy": {
+    "boundary": "warmup and embargo removed from each fold",
+    "warmup": "family maximum lookback"
+  },
+  "execution": {
+    "LIVE": false,
+    "broker_dependencies": false,
+    "final_holdout_evaluated_during_planning": false
+  },
+  "families": [
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "execution_assumptions": {},
+      "family_id": "FX_TREND_MA",
+      "granularity": "1m",
+      "parameter_space": {
+        "fast": [
+          5,
+          10,
+          20,
+          30,
+          50
+        ],
+        "slow": [
+          50,
+          100,
+          150,
+          200
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "execution_assumptions": {},
+      "family_id": "FX_BREAKOUT",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120,
+          240
+        ],
+        "volatility_filter": [
+          false,
+          true
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "execution_assumptions": {},
+      "family_id": "FX_MEAN_REVERSION",
+      "granularity": "1m",
+      "parameter_space": {
+        "entry_z": [
+          1.0,
+          1.5,
+          2.0,
+          2.5
+        ],
+        "exit_z": [
+          0.0,
+          0.5
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 120
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "FOREX",
+      "execution_assumptions": {},
+      "family_id": "FX_VOLATILITY_BREAKOUT",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "breakout_multiplier": [
+          1.0,
+          1.5,
+          2.0
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "exit_semantics": [
+          "CROSSUNDER",
+          "ATR_TRAIL"
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "supported_instruments": [
+        "EUR_USD",
+        "GBP_USD",
+        "USD_JPY",
+        "AUD_USD",
+        "USD_CAD"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 60
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "execution_assumptions": {},
+      "family_id": "EQ_TREND_MA",
+      "granularity": "1m",
+      "parameter_space": {
+        "fast": [
+          5,
+          10,
+          20,
+          30,
+          50
+        ],
+        "slow": [
+          50,
+          100,
+          150,
+          200
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "execution_assumptions": {},
+      "family_id": "EQ_BREAKOUT",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120,
+          240
+        ],
+        "volatility_filter": [
+          false,
+          true
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 240
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "execution_assumptions": {},
+      "family_id": "EQ_MEAN_REVERSION",
+      "granularity": "1m",
+      "parameter_space": {
+        "entry_z": [
+          1.0,
+          1.5,
+          2.0,
+          2.5
+        ],
+        "exit_z": [
+          0.0,
+          0.5
+        ],
+        "lookback": [
+          20,
+          40,
+          60,
+          120
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 120
+    },
+    {
+      "allowed_directionality": "LONG_ONLY",
+      "asset_class": "EQUITY",
+      "execution_assumptions": {},
+      "family_id": "EQ_VOLATILITY_FILTERED_TREND",
+      "granularity": "1m",
+      "parameter_space": {
+        "atr_period": [
+          14,
+          28
+        ],
+        "breakout_multiplier": [
+          1.0,
+          1.5,
+          2.0
+        ],
+        "exit_lookback": [
+          10,
+          20,
+          40,
+          60
+        ],
+        "exit_semantics": [
+          "CROSSUNDER",
+          "ATR_TRAIL"
+        ]
+      },
+      "required_fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "supported_instruments": [
+        "SPY"
+      ],
+      "version": "1.0.0",
+      "warmup_bars": 60
+    }
+  ],
+  "fingerprint": "efdab09e1e2a67b4350c588d435ee743c9c6a9eb3c08fb35dc453944a5ad64bc",
+  "hard_gates": {
+    "cost_robustness_required_level": "1.50X",
+    "data_quality": "zero_unresolved_conflicts_and_required_fields",
+    "data_sufficient": {
+      "min_usable_bars": {
+        "EQUITY": 75000,
+        "FOREX": 100000
+      },
+      "min_walk_forward_folds": 5,
+      "span_days": 330
+    },
+    "max_normalized_oos_drawdown": 0.25,
+    "max_single_fold_profit_fraction": 0.6,
+    "min_closed_round_trips": 30,
+    "min_positive_expectancy_fold_fraction": 0.6,
+    "min_round_trips_per_fold": 3,
+    "no_lookahead": true,
+    "parameter_neighbor_pass_rate": 0.5,
+    "positive_oos_expectancy": true
+  },
+  "instrument_universe": {
+    "EQUITY": [
+      "SPY"
+    ],
+    "FOREX": [
+      "EUR_USD",
+      "GBP_USD",
+      "USD_JPY",
+      "AUD_USD",
+      "USD_CAD"
+    ]
+  },
+  "multiple_testing": {
+    "assessment": "MULTIPLE_TESTING_RISK always reported",
+    "bootstrap_iterations": 1000,
+    "fdr_diagnostic": "Benjamini-Hochberg q=0.10 where valid",
+    "hypothesis_count": "all raw combinations expanded across all frozen families and instruments",
+    "permutation_iterations": 1000,
+    "trade_sequence_monte_carlo_iterations": 1000
+  },
+  "position_sizing": {
+    "convention": "1.0 normalized capital exposure",
+    "raw_and_normalized_metrics": true
+  },
+  "protocol_id": "strategy-discovery-v1",
+  "protocol_version": "1.0.0",
+  "regime_policy": {
+    "classifier": "transparent trend/volatility classifier",
+    "labels": [
+      "TREND_UP",
+      "TREND_DOWN",
+      "RANGE",
+      "HIGH_VOL",
+      "LOW_VOL",
+      "UNCERTAIN"
+    ],
+    "optimization_input": false
+  },
+  "research_policy_version": "research-v1",
+  "score_weights": {
+    "cost_robustness": 0.15,
+    "drawdown": 0.15,
+    "oos_expectancy": 0.3,
+    "parameter_robustness": 0.1,
+    "sample_sufficiency": 0.1,
+    "walk_forward_stability": 0.2
+  },
+  "shadow_policy": {
+    "activation": "explicit_future_milestone_only",
+    "active": false,
+    "requirements": [
+      "hard_gates",
+      "walk_forward",
+      "cost_stress",
+      "parameter_robustness",
+      "final_holdout",
+      "sample_sufficiency"
+    ]
+  },
+  "split_policy": {
+    "boundaries": "derive_from_actual_timestamps_and_calendar",
+    "discovery_pool_fraction": 0.82,
+    "embargo_days": 2,
+    "final_holdout_fraction": 0.18,
+    "minimum_useful_folds": 5,
+    "oos_days": 30,
+    "step_days": 30,
+    "train_days": 120,
+    "validation_days": 30
+  },
+  "total_invalid_combinations": 150,
+  "total_raw_combinations": 1080,
+  "total_valid_combinations": 930
+}

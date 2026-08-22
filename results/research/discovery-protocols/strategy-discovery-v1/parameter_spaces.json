@@ -1,0 +1,156 @@
+{
+  "EQ_BREAKOUT": {
+    "atr_period": [
+      14,
+      28
+    ],
+    "exit_lookback": [
+      10,
+      20,
+      40,
+      60
+    ],
+    "lookback": [
+      20,
+      40,
+      60,
+      120,
+      240
+    ],
+    "volatility_filter": [
+      false,
+      true
+    ]
+  },
+  "EQ_MEAN_REVERSION": {
+    "entry_z": [
+      1.0,
+      1.5,
+      2.0,
+      2.5
+    ],
+    "exit_z": [
+      0.0,
+      0.5
+    ],
+    "lookback": [
+      20,
+      40,
+      60,
+      120
+    ]
+  },
+  "EQ_TREND_MA": {
+    "fast": [
+      5,
+      10,
+      20,
+      30,
+      50
+    ],
+    "slow": [
+      50,
+      100,
+      150,
+      200
+    ]
+  },
+  "EQ_VOLATILITY_FILTERED_TREND": {
+    "atr_period": [
+      14,
+      28
+    ],
+    "breakout_multiplier": [
+      1.0,
+      1.5,
+      2.0
+    ],
+    "exit_lookback": [
+      10,
+      20,
+      40,
+      60
+    ],
+    "exit_semantics": [
+      "CROSSUNDER",
+      "ATR_TRAIL"
+    ]
+  },
+  "FX_BREAKOUT": {
+    "atr_period": [
+      14,
+      28
+    ],
+    "exit_lookback": [
+      10,
+      20,
+      40,
+      60
+    ],
+    "lookback": [
+      20,
+      40,
+      60,
+      120,
+      240
+    ],
+    "volatility_filter": [
+      false,
+      true
+    ]
+  },
+  "FX_MEAN_REVERSION": {
+    "entry_z": [
+      1.0,
+      1.5,
+      2.0,
+      2.5
+    ],
+    "exit_z": [
+      0.0,
+      0.5
+    ],
+    "lookback": [
+      20,
+      40,
+      60,
+      120
+    ]
+  },
+  "FX_TREND_MA": {
+    "fast": [
+      5,
+      10,
+      20,
+      30,
+      50
+    ],
+    "slow": [
+      50,
+      100,
+      150,
+      200
+    ]
+  },
+  "FX_VOLATILITY_BREAKOUT": {
+    "atr_period": [
+      14,
+      28
+    ],
+    "breakout_multiplier": [
+      1.0,
+      1.5,
+      2.0
+    ],
+    "exit_lookback": [
+      10,
+      20,
+      40,
+      60
+    ],
+    "exit_semantics": [
+      "CROSSUNDER",
+      "ATR_TRAIL"
+    ]
+  }
+}

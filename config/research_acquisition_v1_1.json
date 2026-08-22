@@ -1,0 +1,88 @@
+{
+  "created_at": "2026-08-21T23:04:28.503503+00:00",
+  "execution_performed": false,
+  "expected_storage_root": "/mnt/storage/ai-trader/data/research",
+  "instruments": {
+    "EQUITY": [
+      {
+        "adjustment": "raw",
+        "complete_only": true,
+        "feed": "IEX",
+        "granularity": "1Min",
+        "instrument": "SPY",
+        "provider": "Alpaca"
+      },
+      {
+        "adjustment": "all",
+        "complete_only": true,
+        "feed": "IEX",
+        "granularity": "1Day",
+        "instrument": "SPY",
+        "provider": "Alpaca"
+      }
+    ],
+    "FOREX": [
+      {
+        "complete_only": true,
+        "granularity": "M1",
+        "instrument": "EUR_USD",
+        "price_components": [
+          "mid",
+          "bid",
+          "ask"
+        ],
+        "provider": "OANDA"
+      },
+      {
+        "complete_only": true,
+        "granularity": "M1",
+        "instrument": "GBP_USD",
+        "price_components": [
+          "mid",
+          "bid",
+          "ask"
+        ],
+        "provider": "OANDA"
+      },
+      {
+        "complete_only": true,
+        "granularity": "M1",
+        "instrument": "USD_JPY",
+        "price_components": [
+          "mid",
+          "bid",
+          "ask"
+        ],
+        "provider": "OANDA"
+      },
+      {
+        "complete_only": true,
+        "granularity": "M1",
+        "instrument": "AUD_USD",
+        "price_components": [
+          "mid",
+          "bid",
+          "ask"
+        ],
+        "provider": "OANDA"
+      },
+      {
+        "complete_only": true,
+        "granularity": "M1",
+        "instrument": "USD_CAD",
+        "price_components": [
+          "mid",
+          "bid",
+          "ask"
+        ],
+        "provider": "OANDA"
+      }
+    ]
+  },
+  "manifest_type": "RESEARCH_ACQUISITION_REQUEST",
+  "minimum_calendar_days": 390,
+  "protocol": "strategy-discovery-v1",
+  "protocol_fingerprint": "6b326577c2cdd75e81d714af340f8fda13e455594dab277f4304c2e6a3291526",
+  "protocol_version": "1.1.0",
+  "timing": "At acquisition, end is the last eligible completed provider bar and start is computed to guarantee minimum coverage."
+}

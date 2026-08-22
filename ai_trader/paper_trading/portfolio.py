@@ -127,6 +127,7 @@ class PortfolioAggregator:
         equity_market = float(engine_status.get("positions", {}).get("SPY", {}).get("market_price", 0.0) or 0.0)
         fx_executor = fx_status.get("executor", {})
         fx_position = float(fx_executor.get("strategy_position_units", 0.0) or 0.0)
+        fx_strategy = {**fx_strategy, "current_position": fx_position}
         fx_quote = fx_status.get("quote", {})
         fx_market = float(fx_quote.get("midpoint", 0.0) or 0.0)
         equity_value = equity_position * equity_market
@@ -175,6 +176,12 @@ class PortfolioAggregator:
             },
             "strategies": {key: value for key, value in strategies.items()},
             "no_trade_state": "NO_ELIGIBLE_TRADE" if active == 0 else "ACTIVE",
+            "fx_validation": {
+                "epoch": self.store.get_state("fx_validation_epoch"),
+                "defect_affected_round_trip": self.store.get_state("fx_defect_round_trip_annotation"),
+                "status": ((self.store.get_state("fx_validation_epoch") or {}).get("status")
+                           or ("RETRY_REQUIRED" if self.store.get_state("fx_defect_round_trip_annotation") else "PENDING")),
+            },
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
         self.store.set_state("portfolio_snapshot", snapshot)

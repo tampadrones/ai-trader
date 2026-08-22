@@ -92,7 +92,10 @@ class StrategyPnlLedger:
     def record_asset_trade(self, *, trade_id: str, strategy_id: str, asset_class: str,
                            instrument: str, units: float, entry_price: float, exit_price: float,
                            realized_pnl: float, spread_cost: float, entry_timestamp: datetime,
-                           exit_timestamp: datetime, session_date: str | None = None) -> None:
+                           exit_timestamp: datetime, session_date: str | None = None,
+                           validation_eligible: bool = True, performance_eligible: bool = True,
+                           defect_affected: bool = False, defect_classification: str | None = None,
+                           epoch_id: str | None = None) -> None:
         """Persist one logical non-equity round trip, never one record per broker."""
         if any(item["trade_id"] == trade_id for item in self.data["asset_trades"]):
             return
@@ -105,8 +108,61 @@ class StrategyPnlLedger:
             "entry_timestamp": entry_timestamp.isoformat(), "exit_timestamp": exit_timestamp.isoformat(),
             "holding_seconds": (exit_timestamp - entry_timestamp).total_seconds(),
             "session_date": session_date or _session_date(exit_timestamp),
+            "validation_eligible": validation_eligible,
+            "performance_eligible": performance_eligible,
+            "defect_affected": defect_affected,
+            "defect_classification": defect_classification,
+            "epoch_id": epoch_id,
         })
         self._persist()
+
+    def annotate_asset_trade(self, trade_id: str, **metadata: Any) -> bool:
+        """Annotate evidentiary quality without changing fills or P&L."""
+        changed = False
+        for item in self.data["asset_trades"]:
+            if item.get("trade_id") != trade_id:
+                continue
+            for key in ("validation_eligible", "performance_eligible", "defect_affected",
+                        "defect_classification", "original_entry_timestamp",
+                        "first_missed_exit_timestamp", "recovery_exit_timestamp", "epoch_id"):
+                if key in metadata and item.get(key) != metadata[key]:
+                    item[key] = metadata[key]
+                    changed = True
+            break
+        if changed:
+            self._persist()
+        return changed
+
+    def update_asset_trade(self, trade_id: str, **fields: Any) -> bool:
+        """Repair derived attribution fields from authoritative execution records."""
+        for item in self.data["asset_trades"]:
+            if item.get("trade_id") == trade_id:
+                changed = any(item.get(key) != value for key, value in fields.items())
+                item.update(fields)
+                if changed:
+                    self._persist()
+                return changed
+        return False
+
+    def annotate_execution(self, correlation_id: str, **metadata: Any) -> bool:
+        execution = self.executions.get(correlation_id)
+        if execution is None:
+            return False
+        changed = False
+        for key in ("validation_eligible", "performance_eligible", "defect_affected",
+                    "defect_classification", "epoch_id"):
+            if key in metadata and execution.get(key) != metadata[key]:
+                execution[key] = metadata[key]
+                changed = True
+        if changed:
+            for trip in self.data["round_trips"]:
+                if correlation_id in {trip.get("entry_correlation_id"), trip.get("close_correlation_id")}:
+                    for key in ("validation_eligible", "performance_eligible", "defect_affected",
+                                "defect_classification", "epoch_id"):
+                        if key in metadata:
+                            trip[key] = metadata[key]
+            self._persist()
+        return changed
 
     def record_fill(self, correlation_id: str, fill: Fill) -> None:
         execution = self.executions.get(correlation_id)
@@ -170,6 +226,11 @@ class StrategyPnlLedger:
                     "holding_seconds": (datetime.fromisoformat(fill["timestamp"]) -
                                         datetime.fromisoformat(entry_fill["timestamp"])).total_seconds(),
                     "session_date": execution["session_date"],
+                    "validation_eligible": execution.get("validation_eligible", True),
+                    "performance_eligible": execution.get("performance_eligible", True),
+                    "defect_affected": execution.get("defect_affected", False),
+                    "defect_classification": execution.get("defect_classification"),
+                    "epoch_id": execution.get("epoch_id"),
                 })
                 execution["close_correlation_id"] = execution["correlation_id"]
                 remaining -= matched
@@ -187,19 +248,22 @@ class StrategyPnlLedger:
         if position is None:
             position = Position("UNKNOWN")
         trips = [t for t in self.data["round_trips"] if t["strategy_id"] == strategy_id]
-        realized = sum(float(t["realized_pnl"]) for t in trips)
-        wins = [float(t["realized_pnl"]) for t in trips if float(t["realized_pnl"]) > 0]
-        losses = [float(t["realized_pnl"]) for t in trips if float(t["realized_pnl"]) < 0]
+        eligible_trips = [t for t in trips if t.get("performance_eligible", True)]
+        realized = sum(float(t["realized_pnl"]) for t in eligible_trips)
+        wins = [float(t["realized_pnl"]) for t in eligible_trips if float(t["realized_pnl"]) > 0]
+        losses = [float(t["realized_pnl"]) for t in eligible_trips if float(t["realized_pnl"]) < 0]
         strategy.update({
             "realized_pnl": realized, "unrealized_pnl": position.unrealized_pnl,
             "total_pnl": realized + position.unrealized_pnl, "cumulative_pnl": realized + position.unrealized_pnl,
-            "closed_round_trips": len(trips), "winning_round_trips": len(wins),
+            "closed_round_trips": len(eligible_trips), "winning_round_trips": len(wins),
             "losing_round_trips": len(losses), "win_rate": len(wins) / len(trips) if trips else 0.0,
             "average_win": sum(wins) / len(wins) if wins else 0.0,
             "average_loss": sum(losses) / len(losses) if losses else 0.0,
             "gross_profit": sum(wins), "gross_loss": sum(losses),
             "profit_factor": (sum(wins) / abs(sum(losses))) if losses else None,
             "current_position": position.quantity, "exposure": abs(position.market_value),
+            "operational_realized_pnl": sum(float(t["realized_pnl"]) for t in trips),
+            "excluded_round_trips": len(trips) - len(eligible_trips),
         })
         equity = float(strategy["starting_equity"]) + float(strategy["total_pnl"])
         strategy["equity_peak"] = max(float(strategy["equity_peak"]), equity)
@@ -297,16 +361,28 @@ class StrategyPnlLedger:
         equity_realized = sum(float(item.get("realized_pnl", 0.0))
                               for item in self.data["strategies"].values())
         fx_trades = [item for item in self.data["asset_trades"] if item.get("asset_class") == "FOREX"]
+        eligible_fx_trades = [item for item in fx_trades if item.get("performance_eligible", True)]
         fx_realized = sum(float(item["realized_pnl"]) for item in fx_trades)
+        fx_eligible_realized = sum(float(item["realized_pnl"]) for item in eligible_fx_trades)
         self.data["asset_class_pnl"] = {
             "EQUITIES": {"realized_pnl": equity_realized, "unrealized_pnl": 0.0,
                          "total_pnl": equity_realized, "trade_count": sum(
                              int(item.get("trade_count", 0)) for item in self.data["strategies"].values())},
             "FOREX": {"realized_pnl": fx_realized, "unrealized_pnl": 0.0,
-                      "total_pnl": fx_realized, "trade_count": len(fx_trades)},
+                      "total_pnl": fx_realized, "trade_count": len(fx_trades),
+                      "operational_realized_pnl": fx_realized,
+                      "eligible_realized_pnl": fx_eligible_realized,
+                      "eligible_trade_count": len(eligible_fx_trades),
+                      "excluded_trade_count": len(fx_trades) - len(eligible_fx_trades)},
         }
         total = equity_realized + fx_realized
         self.data["asset_class_pnl"]["TOTAL"] = {"realized_pnl": total, "unrealized_pnl": 0.0,
                                                    "total_pnl": total,
                                                    "trade_count": self.data["asset_class_pnl"]["EQUITIES"]["trade_count"] + len(fx_trades)}
+        self.data["clean_performance"] = {
+            "FOREX": {"realized_pnl": fx_eligible_realized,
+                      "trade_count": len(eligible_fx_trades)},
+            "excluded_defect_affected_trades": [item for item in fx_trades
+                                                  if not item.get("performance_eligible", True)],
+        }
         return self.data

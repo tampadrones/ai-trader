@@ -1,0 +1,13 @@
+{
+  "boundaries": "derive_from_actual_timestamps_and_calendar",
+  "discovery_pool_fraction": 0.85,
+  "embargo_days": 2,
+  "feasibility_required": true,
+  "final_holdout_fraction": 0.15,
+  "minimum_useful_folds": 5,
+  "oos_days": 30,
+  "step_days": 30,
+  "train_days": 120,
+  "validation_days": 30,
+  "warmup_policy": "maximum family lookback converted to calendar/session-aware warmup"
+}

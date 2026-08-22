@@ -33,6 +33,31 @@ def test_fx_strategy_has_fixed_validation_size_and_no_pyramiding():
     assert strategy.status()["classification"] == "VALIDATION_ONLY"
 
 
+def test_fx_strategy_recovery_exit_is_one_shot_and_preserves_origin():
+    strategy = FxValidationStrategy()
+    strategy.bootstrap([bar(i, 1.1 if i < 10 else 1.09) for i in range(20)])
+    origin = {"timestamp": "2026-08-20T19:03:00+00:00", "fast_sma": 1.0, "slow_sma": 1.1}
+    decision, intent = strategy.on_bar(
+        bar(20, 1.09), current_units=1, authoritative_regime="BEARISH", recovery_origin=origin,
+    )
+    assert decision.decision == "SELL"
+    assert intent.metadata["signal_origin"] == "RECOVERY_EXIT"
+    assert intent.metadata["original_bearish_transition"] == origin
+    decision, intent = strategy.on_bar(bar(21, 1.09), current_units=0,
+                                       authoritative_regime="BEARISH", recovery_origin=origin)
+    assert decision.decision == "HOLD" and intent is None
+
+
+def test_fx_strategy_flat_bearish_does_not_recovery_exit():
+    strategy = FxValidationStrategy()
+    strategy.bootstrap([bar(i, 1.1 if i < 10 else 1.09) for i in range(20)])
+    decision, intent = strategy.on_bar(
+        bar(20, 1.09), current_units=0, authoritative_regime="BEARISH",
+        recovery_origin={"timestamp": "2026-08-20T19:03:00+00:00"},
+    )
+    assert decision.decision == "HOLD" and intent is None
+
+
 class FakeOanda:
     def __init__(self):
         self.calls = []
@@ -68,6 +93,7 @@ def test_fx_dual_executor_is_one_logical_fanout_and_restart_idempotent(tmp_path)
     )
     assert entry["status"] == "MATCHED"
     assert executor.status()["reconciliation"]["logical_orders"] == 1
+    assert executor.status()["reconciliation"]["completed_round_trips"] == 0
     restarted = FxDualPaperExecutor(store, enabled=False, instrument=PAIR)
     assert restarted.position_units == 1
     restarted.enabled = True

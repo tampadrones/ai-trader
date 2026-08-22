@@ -28,22 +28,23 @@ class FxRiskEngine:
                  current_pair_units: float = 0.0, gross_exposure: float = 0.0,
                  net_exposure: float = 0.0, concurrent_positions: int = 0,
                  daily_realized_loss: float = 0.0, drawdown: float = 0.0,
-                 now=None, provider_degraded: bool = False) -> tuple[bool, str]:
+                 now=None, provider_degraded: bool = False,
+                 reduces_exposure: bool = False) -> tuple[bool, str]:
         if units <= 0 or units > self.config.max_units:
             return False, "FX_MAX_UNITS"
-        if abs(current_pair_units) + units > self.config.max_pair_exposure:
+        if not reduces_exposure and abs(current_pair_units) + units > self.config.max_pair_exposure:
             return False, "FX_MAX_PAIR_EXPOSURE"
-        if gross_exposure + units * quote.midpoint > self.config.max_gross_exposure:
+        if not reduces_exposure and gross_exposure + units * quote.midpoint > self.config.max_gross_exposure:
             return False, "FX_MAX_GROSS_EXPOSURE"
-        if abs(net_exposure + units * quote.midpoint) > self.config.max_net_exposure:
+        if not reduces_exposure and abs(net_exposure + units * quote.midpoint) > self.config.max_net_exposure:
             return False, "FX_MAX_NET_EXPOSURE"
-        if concurrent_positions >= self.config.max_concurrent_positions:
+        if not reduces_exposure and concurrent_positions >= self.config.max_concurrent_positions:
             return False, "FX_MAX_CONCURRENT_POSITIONS"
         if daily_realized_loss <= -abs(self.config.max_daily_realized_loss):
             return False, "FX_DAILY_LOSS_GUARD"
         if drawdown >= self.config.max_drawdown:
             return False, "FX_DRAWDOWN_GUARD"
-        if quote.spread_pips(instrument, units=units) > self.config.max_spread_pips:
+        if not reduces_exposure and quote.spread_pips(instrument, units=units) > self.config.max_spread_pips:
             return False, "FX_EXCESSIVE_SPREAD"
         if provider_degraded:
             return False, "FX_PROVIDER_DEGRADED"

@@ -2,94 +2,122 @@
 
 ## Session
 
-- Date: 2026-08-19.
-- Regular session: 09:30–16:00 ET; session was open during observation.
-- Deployed Git SHA: `9dcaee8`.
-- Runtime: `DUAL_PAPER`; LIVE disabled.
-- Strategy: `live_data_validation`, `VALIDATION_ONLY`, SPY, completed 1-minute Alpaca IEX bars, SMA 5/20, long/flat, existing 1% sizing.
+- Session date: `2026-08-19` (`America/New_York`).
+- Regular session: `09:30–16:00 ET`; confirmed closed before finalization.
+- Runtime Git SHA: `9dcaee8`.
+- Runtime image: `ai-trader-paper:local` (`sha256:18dd95e7d1a76e11f4b8274045a51b6f908532a69e093c9e123d3d2070687cc2`).
+- Execution mode: `DUAL_PAPER`; LIVE disabled.
+- Strategy: `live_data_validation`, `VALIDATION_ONLY`, SPY, completed 1-minute Alpaca IEX regular-session bars.
+- Configuration: SMA 5/20, long/flat only, existing 1% sizing, TLT data-only.
 
-## Daily risk counter
+## Daily risk accounting
 
-- Configured max: 4 logical strategy orders.
+- Configured maximum: 4 logical strategy orders.
 - Persisted session date: `2026-08-19` (`America/New_York`).
 - Starting count: 0.
-- Approved logical orders: 1.
-- Rejected intents: 0.
-- Current expected count: 1.
-- Current actual persisted count: 1.
-- Counter progression: `0 → 1` exactly once for the approved BUY.
+- Approved logical orders: 4.
+- Rejected intents: 0 that consumed capacity.
+- Counter progression: `0 → 1 → 2 → 3 → 4`.
+- Expected ending count: 4.
+- Actual persisted ending count: 4.
+- Broker fan-out counted once per logical order; isolated broker validation and prior-session activity did not contaminate the counter.
 
-## Natural strategy approval
+## Logical executions
 
-- Strategy decision: `decision_85d40ce1e26a4c0583dd91589a9cf575` at 09:32:00 ET; BUY.
-- Intent: `intent_71e7208bc35d4b1ab4ae649dfcdf6ae8`; quantity `1.2981814509182217`.
-- Risk decision: `risk_585973123d2c4d1992dbde6d80d71833`; approved; counter before `0`, max `4`.
-- Execution correlation ID: `exec-d3d075e518d5e30317ca3cf2`.
-- Exactly one StrategyDecision, OrderIntent, and RiskDecision were recorded.
+All four genuine logical executions were risk-approved and have complete persisted reconciliation records.
 
-## Internal PAPER
+| Correlation | Side | Requested quantity | Internal submitted | Internal fill | Internal price/state | Alpaca submitted | Alpaca acknowledged | Alpaca fill | Alpaca price/state | Qty diff | Price diff | Bps diff | Fill-time diff | Terminal match |
+|---|---:|---:|---|---|---:|---|---|---|---:|---:|---:|---:|---:|---|
+| `exec-d3d075e518d5e30317ca3cf2` | BUY | 1.2981814509182217 | 13:34:25.433786Z | 13:33:00Z | 770.45 / FILLED | 13:34:27.169633469Z | not separately persisted (`accepted_at=null`) | 13:34:53.758382311Z | 770.08 / FILLED | 9.182217e-10 | -0.37 | -4.802388 | 113.758382 s | yes |
+| `exec-abd184a87b7584019287f574` | SELL | 1.2981814509182217 | 13:51:25.900482Z | 13:50:00Z | 768.58 / FILLED | 13:51:27.335659306Z | not separately persisted (`accepted_at=null`) | 13:51:29.550120306Z | 768.24 / FILLED | 9.182217e-10 | -0.34 | -4.423742 | 89.550120 s | yes |
+| `exec-17a900acdd108735111570c7` | BUY | 1.2983184830552763 | 13:58:45.455096Z | 13:57:00Z | 770.145 / FILLED | 13:58:46.802122363Z | not separately persisted (`accepted_at=null`) | 13:58:47.251013335Z | 770.29 / FILLED | 5.527623e-11 | +0.145 | +1.882762 | 107.251013 s | yes |
+| `exec-e34e2e6ac105b15c8fc3ced3` | SELL | 1.2983184830552763 | 14:12:02.425673Z | 14:11:00Z | 769.415 / FILLED | 14:12:04.027633152Z | not separately persisted (`accepted_at=null`) | 14:12:05.290948272Z | 769.17 / FILLED | 5.527623e-11 | -0.245 | -3.184237 | 65.290948 s | yes |
 
-- Order: `order_5b22ad52f7fb426b86b598b320cc4a70`; BUY; requested/fill quantity `1.2981814509182217`.
-- Submission: 09:34:25.433786 ET.
-- Fill: 09:33:00 ET at `770.45`; terminal state FILLED.
-- Current SPY: `1.2981814509182217`; open strategy orders: 0.
+Times above are UTC; fill-price differences are broker execution differences, not strategy performance.
 
-## Alpaca PAPER
+## Final broker state
 
-- Deterministic client order ID: `aitrader-dual-bd76ea316e9582216b63011f-buy`.
-- Broker order: `69fef657-dd2e-4e3c-8d59-5ba7ff0e495c`.
-- Submission: 09:34:27.169633 ET.
-- Filled quantity: `1.29818145` (broker precision).
-- Fill: 09:34:53.758382 ET at `770.08`; normalized terminal state FILLED.
-- Current strategy-owned SPY: `1.29818145`; open strategy orders: 0.
+### Internal PAPER
 
-## Reconciliation
+- Orders: 4.
+- Fills: 4.
+- SPY quantity: 0.
+- Open strategy orders: 0.
 
-- Matched logical executions: 1.
-- Quantity difference: `0.0000000009182217`, within the 1e-8 broker-precision tolerance.
+### Alpaca PAPER
+
+- Strategy orders: 4.
+- Fills: 4.
+- Strategy-owned SPY quantity: 0.
+- Open strategy orders: 0.
+- Account preflight: authenticated, ACTIVE, PAPER endpoint verified, no SPY positions/orders.
+
+### Reconciliation
+
+- Matched logical executions: 4.
+- Pending: 0.
 - Quantity mismatches: 0.
 - Unmatched internal: 0.
 - Unmatched Alpaca: 0.
-- Duplicate external submissions: 0.
-- Durable execution metrics: logical 1, internal orders 1, internal fills 1, Alpaca orders 1, Alpaca fills 1.
-- Price difference: `-$0.37`, `-4.802388 bps` (Alpaca minus internal).
-- Fill-time difference: `113.758382 seconds`.
-- Both terminal states: FILLED.
+- Duplicate submissions: 0.
+- Orphan execution correlations: 0.
 
-The precision reconciliation defect and durable broker-metric undercount found during this session were fixed in `145a8d4` and `9dcaee8`, covered by regression tests, deployed without resubmitting the existing Alpaca order, and verified as matched.
+## Feed-lag audit
 
-## Flat-by-close
+- A temporary IEX completed-bar watermark lag was observed during the session and recovered automatically.
+- Final watermark reached the 19:59 UTC completed bar before the 20:00 UTC session close.
+- Canonical market-bar keys: 3,005; duplicate canonical keys: 0; duplicate symbol/timestamp bars: 0.
+- No duplicated strategy decisions, logical executions, internal orders/fills, or Alpaca submissions were observed.
+- Stale-data and market-hours protections remained enabled.
 
-- Internal: pending; position remains open.
-- Alpaca PAPER: pending; strategy-owned position remains open.
-- Result: session still in progress; no forced exit or synthetic bar used.
+## Database and idempotency
+
+- SQLite integrity check: `ok`.
+- Duplicate strategy decisions: 0.
+- Duplicate logical execution events: 0.
+- Duplicate internal orders: 0.
+- Duplicate fills: 0.
+- Duplicate Alpaca client submissions: 0.
+- All 4 logical execution correlations map one-to-one to persisted reconciliation records.
 
 ## Restart
 
-- Counter restored: yes, session date `2026-08-19`, count 1.
-- State restored: yes.
-- Replay: none.
-- External resubmissions: none; deterministic client ID reconciled the existing order.
-- Provider reconnect: authenticated and connected on IEX.
-- Database: `ok`.
-- End-of-session restart: pending until both PAPER backends are flat.
+- Finalization completed before restart while both PAPER brokers were flat.
+- Container restart completed successfully; container healthy, zero restarts.
+- Compose recreation completed successfully with the validated explicit `DUAL_PAPER`/PAPER-only environment; container healthy, zero restarts.
+- An initial recreation using the repository's default Compose values resolved to `INTERNAL_PAPER` with external execution disabled. It submitted no orders and was immediately recreated with the preserved validated DUAL_PAPER/PAPER-only values; no operational records changed.
+- StrategyDecision replay: 0 (1176 persisted before and after restart/recreation).
+- OrderIntent/RiskDecision replay: 0 (no new risk decisions; persisted count 43).
+- Internal order replay: 0; internal fill replay: 0.
+- Alpaca resubmission: 0; all four deterministic correlation records restored.
+- Reconciliation after restart/recreation: 4 matched, 0 mismatches.
+- Daily counter restored: session date `2026-08-19`, count `4/4`.
+- Internal and Alpaca PAPER SPY positions: 0; strategy open orders: 0.
+- Provider reconnect: passed; Alpaca PAPER reconnect/authentication: passed.
+- Post-restart SQLite integrity: `ok`.
 
 ## Safety and security
 
-- Kill switch: false.
-- Stale-data gate: enabled.
-- Market-hours gate: enabled.
-- Safe halt: false.
+- Kill switch: clear.
+- Safe halt: clear.
 - LIVE: disabled.
-- Credential leakage: Git 0, logs 0, status 0, metrics 0, reports 0.
-- Live endpoint requests: 0.
+- Live brokerage endpoint requests: 0.
+- Credential leakage in Git, logs, status, metrics, and report: 0.
+- No account identifiers or credentials included in this report.
+
+## Deployment observation
+
+- The repository `.env` defaults do not preserve the validated DUAL_PAPER session configuration during a bare Compose recreation (`EXECUTION_MODE` defaults to `INTERNAL_PAPER`).
+- The final runtime was restored and verified with explicit `EXECUTION_MODE=DUAL_PAPER`, `ALPACA_PAPER_EXECUTION_ENABLED=true`, and `ALPACA_PAPER_DRY_RUN=false` against the PAPER endpoint.
+- No strategy, risk, sizing, broker record, or live execution state was changed by this observation.
 
 ## Tests
 
-- Full suite: 481 passed, 0 failed, 28 skipped.
+- Full validated suite: 481 passed, 0 failed, 28 skipped.
+- No implementation changes were made for this post-session finalization.
 
 ## Classification
 
-`DUAL_PAPER_STRATEGY_EXECUTION_INCOMPLETE`
+`DUAL_PAPER_STRATEGY_EXECUTION_VALIDATED`
 
-One genuine logical BUY successfully executed and reconciled through both PAPER backends, but the regular session had not ended and the natural exit/flat-by-close and post-flat restart checks were not yet complete. No LIVE trading was enabled.
+All four genuine logical orders executed through both PAPER brokers, reconciled successfully, ended flat, and survived restart plus Compose recreation without replay or resubmission.

@@ -81,14 +81,14 @@ class AlpacaProvider:
         except TimeoutError:
             raise AlpacaProviderError("timeout", "Alpaca market-data request timed out") from None
 
-    def get_intraday(self, symbol: str, start: date, end: date, *, interval: str = "1Min", feed: str | None = None, limit: int = 10000) -> tuple[IntradayBar, ...]:
+    def get_intraday(self, symbol: str, start: date, end: date, *, interval: str = "1Min", feed: str | None = None, limit: int = 10000, adjustment: str = "raw") -> tuple[IntradayBar, ...]:
         if interval not in {"1m", "1Min"}:
             raise ValueError("Alpaca adapter currently normalizes 1-minute bars only")
         rows = []
         page_token = None
         seen_tokens = set()
         while True:
-            params = {"timeframe": "1Min", "start": start.isoformat(), "end": end.isoformat(), "feed": (feed or self.feed), "sort": "asc", "limit": str(limit)}
+            params = {"timeframe": "1Min", "start": start.isoformat(), "end": end.isoformat(), "feed": (feed or self.feed), "adjustment": adjustment, "sort": "asc", "limit": str(limit)}
             if page_token:
                 params["page_token"] = page_token
             page = self._request(f"/v2/stocks/{symbol}/bars", params)

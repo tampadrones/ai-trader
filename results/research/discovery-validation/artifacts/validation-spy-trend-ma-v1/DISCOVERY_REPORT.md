@@ -1,0 +1,13 @@
+# Discovery validation-spy-trend-ma-v1
+
+Family: **EQ_TREND_MA@1.0.0**
+
+Dataset: `fixture-SPY-v1`
+
+Classification: **ALL_REJECTED**
+
+Generated: 4; evaluated: 4; rejected: 4; eligible: 0.
+
+Multiple-test count: 4.
+
+**PIPELINE_VALIDATION_ONLY — NOT PROFITABILITY EVIDENCE.**

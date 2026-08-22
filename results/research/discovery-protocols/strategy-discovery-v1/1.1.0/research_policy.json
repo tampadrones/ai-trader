@@ -1,0 +1,30 @@
+{
+  "dataset_requirements": {
+    "EQUITY": {
+      "adjustment": "raw",
+      "complete_only": true,
+      "conceptual_target": "approximately 12-13 months",
+      "feed": "IEX",
+      "gap_policy": "NYSE_calendar_sessions",
+      "granularity": "1Min",
+      "minimum_calendar_days": 390,
+      "minimum_usable_bars": 75000,
+      "provider": "Alpaca"
+    },
+    "FOREX": {
+      "complete_only": true,
+      "conceptual_target": "approximately 12-13 months",
+      "gap_policy": "canonical_expected_vs_unexpected",
+      "granularity": "M1",
+      "minimum_calendar_days": 390,
+      "minimum_usable_bars": 100000,
+      "price_components": [
+        "mid",
+        "bid",
+        "ask"
+      ],
+      "provider": "OANDA"
+    }
+  },
+  "id": "research-v1.1"
+}

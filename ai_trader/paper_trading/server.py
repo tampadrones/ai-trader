@@ -16,13 +16,46 @@ from .market_runtime import AlpacaMarketRuntime
 from .risk import RiskConfig
 from .strategies import LiveDataValidationStrategy
 from .execution_config import resolve_execution_config
-from .operator_dashboard import build_operator_snapshot, dashboard_html
+from .operator_dashboard import build_operator_snapshot, dashboard_html, _research_snapshot
 from .fx_runtime import OandaFxRuntime
 from .fx_dual import FxDualPaperRuntime
+from .storage import PersistentStoragePreflight, StorageRuntimeGuard
+
+
+def _serve_storage_fault(host: str, port: int, report: dict[str, object]) -> None:
+    """Read-only degraded endpoint; never constructs brokers or databases."""
+    payload = json.dumps({"status": "STORAGE_UNAVAILABLE", "execution": "HALTED",
+                          "storage": report}, sort_keys=True).encode()
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            if self.path == "/health":
+                body, code = payload, 503
+            elif self.path in {"/status", "/operator", "/api/operator/overview"}:
+                body, code = payload, 503
+            else:
+                self.send_error(404)
+                return
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        def log_message(self, *_args):
+            return
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
 
 
 def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "alpaca") -> None:
+    storage_root = os.getenv("AI_TRADER_STORAGE_ROOT", "/mnt/storage")
+    storage_preflight = PersistentStoragePreflight(storage_root)
+    storage_report = storage_preflight.check()
+    if mode == "PAPER" and not storage_report.operational_ready:
+        print(json.dumps({"event": "storage_preflight_failed", **storage_report.as_dict()}, sort_keys=True), flush=True)
+        _serve_storage_fault(host, port, storage_report.as_dict())
+        return
+    storage_guard = StorageRuntimeGuard(storage_preflight, storage_report) if mode == "PAPER" else None
     validation_strategy = None
+    retire_validation = os.getenv("RETIRE_VALIDATION_STRATEGIES", "false").lower() == "true"
     if mode == "PAPER" and market_data == "alpaca":
         validation_strategy = LiveDataValidationStrategy("SPY", 5, 20, 0.01)
         risk_config = RiskConfig(
@@ -74,9 +107,14 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
         brokerage = None
     engine = PaperTradingEngine(
         state_path, mode=mode, risk_config=risk_config,
-        execution_mode=execution_mode, alpaca_broker=brokerage)
+        execution_mode=execution_mode, alpaca_broker=brokerage, storage_guard=storage_guard)
+    if storage_report.operational_ready:
+        engine.store.save_event("storage-preflight-passed", "storage_transition",
+                                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                {"status": "STORAGE_PREFLIGHT_PASSED", "root": storage_report.root})
+        engine.store.conn.commit()
     market_runtime = (AlpacaMarketRuntime(
-        engine.store, engine=engine, strategy=validation_strategy)
+        engine.store, engine=engine, strategy=(None if retire_validation else validation_strategy))
         if mode == "PAPER" and market_data == "alpaca" else None)
     fx_mode = os.getenv("FX_EXECUTION_MODE", "DISABLED").strip().upper()
     if fx_mode not in {"DISABLED", "INTERNAL_PAPER", "FX_DUAL_PAPER"}:
@@ -92,6 +130,11 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
     httpd: ThreadingHTTPServer | None = None
     stopping = threading.Event()
 
+    if retire_validation:
+        lifecycle = engine.store.get_state("strategy_lifecycle") or {}
+        lifecycle.update({"live_data_validation": "VALIDATION_COMPLETE", "live_data_validation_fx": "VALIDATION_COMPLETE"})
+        engine.store.set_state("strategy_lifecycle", lifecycle)
+        engine.store.conn.commit()
     if market_runtime:
         market_runtime.start()
     fx_runtime.start()
@@ -103,15 +146,19 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 content_type = "text/html; charset=utf-8"
             elif self.path.startswith("/api/operator/"):
                 resource = self.path.removeprefix("/api/operator/").rstrip("/")
-                allowed = {"overview", "strategies", "positions", "orders", "pnl", "risk", "market-data", "audit", "forex", "portfolio"}
-                if resource not in allowed:
+                allowed = {"overview", "strategies", "positions", "orders", "pnl", "risk", "market-data", "audit", "forex", "portfolio", "research/strategies", "research/runs"}
+                if resource not in allowed and not resource.startswith("research/runs/"):
                     self.send_error(404)
                     return
                 snapshot = build_operator_snapshot(engine, market_runtime, brokerage_status, fx_runtime)
-                body = json.dumps(
-                    snapshot if resource == "overview" else snapshot[resource.replace("-", "_")],
-                    sort_keys=True,
-                ).encode()
+                if resource == "overview": payload = snapshot
+                elif resource in {"research/strategies", "research/runs"}: payload = _research_snapshot()[resource.rsplit("/", 1)[1]]
+                elif resource.startswith("research/runs/"):
+                    run_id = resource.removeprefix("research/runs/")
+                    payload = next((item for item in _research_snapshot()["runs"] if item["run_id"] == run_id), None)
+                    if payload is None: self.send_error(404); return
+                else: payload = snapshot[resource.replace("-", "_")]
+                body = json.dumps(payload, sort_keys=True).encode()
                 content_type = "application/json"
             elif self.path not in ("/health", "/status", "/metrics"):
                 self.send_error(404)
@@ -140,8 +187,9 @@ def serve(state_path: str, host: str, port: int, mode: str, market_data: str = "
                 body_data = engine.status()
                 body_data["lifecycle"] = market_runtime.lifecycle if market_runtime else "RUNNING"
                 body_data["uptime_seconds"] = round(time.time() - started_at, 3)
+                retired = (engine.store.get_state("strategy_lifecycle") or {}).get("live_data_validation") in {"VALIDATION_COMPLETE", "SUSPENDED", "RETIRED"}
                 body_data["trading_enabled"] = bool(
-                    market_runtime and market_runtime.strategy and not body_data["kill_switch"]
+                    market_runtime and market_runtime.strategy and not body_data["kill_switch"] and not retired
                 )
                 body_data["safe_halt"] = engine.dual.safe_halt
                 body_data["market_data_provider"] = "alpaca" if market_runtime else None

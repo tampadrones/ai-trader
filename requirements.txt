@@ -1,4 +1,5 @@
-backtrader==1.9.78.123
+# Backwards-compatible entry point for the canonical development install.
+-r requirements-dev.txt
 beautifulsoup4==4.12.3
 certifi==2024.7.4
 charset-normalizer==3.3.2

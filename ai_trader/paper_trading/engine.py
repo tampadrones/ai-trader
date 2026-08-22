@@ -6,6 +6,7 @@ from dataclasses import asdict
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 from pathlib import Path
 from .accounting import PortfolioLedger
@@ -19,6 +20,7 @@ from .execution_config import ExecutionConfig, resolve_execution_config
 from .session_calendar import trading_session_date
 from .strategy_pnl import StrategyPnlLedger
 from .portfolio import PortfolioAggregator
+from .storage import StorageRuntimeGuard, StorageFaultHalt, is_storage_error
 
 
 class PaperTradingEngine:
@@ -26,10 +28,11 @@ class PaperTradingEngine:
                  risk_config: RiskConfig | None = None, spread_bps: float = 0.0,
                  slippage_bps: float = 0.0, commission_bps: float = 0.0,
                  mode: str = "REPLAY", execution_mode: str | None = None,
-                 alpaca_broker=None) -> None:
+                 alpaca_broker=None, storage_guard: StorageRuntimeGuard | None = None) -> None:
         if mode not in {"REPLAY", "PAPER"}:
             raise ValueError("LIVE mode is deliberately unavailable in the paper runtime")
         self.mode = mode
+        self.storage_guard = storage_guard
         self.store = PaperStore(state_path)
         saved = self.store.get_state("ledger")
         if saved:
@@ -110,6 +113,8 @@ class PaperTradingEngine:
 
     def process_bar(self, bar: MarketBar, strategy: Strategy, *, index: int = 0,
                     event_id: str | None = None, context: dict | None = None) -> bool:
+        if self.storage_guard is not None and not self.storage_guard.probe():
+            return False
         event_key = event_id or bar.event_id
         if self.store.is_processed(event_key):
             return False
@@ -145,6 +150,17 @@ class PaperTradingEngine:
                                  metadata={**intent.metadata, "execution_correlation_id": correlation_id})
                 decision = replace(decision, intent_id=intent.intent_id,
                                    execution_correlation_id=correlation_id)
+                lifecycle = (self.store.get_state("strategy_lifecycle") or {}).get(intent.strategy_id)
+                if lifecycle in {"VALIDATION_COMPLETE", "SUSPENDED", "RETIRED"}:
+                    # Preserve the genuine evaluation while making lifecycle retirement
+                    # an execution boundary. No logical order or broker call is created.
+                    self.store.save_event(
+                        f"lifecycle-rejection:{correlation_id}", "strategy_lifecycle_rejection",
+                        bar.timestamp.isoformat(), {"strategy_id": intent.strategy_id,
+                        "lifecycle": lifecycle, "reason": "VALIDATION_STRATEGY_RETIRED"},
+                    )
+                    self._persist(event_key, "strategy_evaluation", bar.timestamp, asdict(decision), strategy)
+                    return True
             self._persist(decision.decision_id, "strategy_decision", bar.timestamp, asdict(decision), strategy)
             if intent is not None:
                 risk_decision = self.risk.evaluate(intent, bar, self.ledger)
@@ -190,6 +206,12 @@ class PaperTradingEngine:
             return True
         except Exception as exc:
             self.last_error = f"{type(exc).__name__}: {exc}"
+            if self.storage_guard is not None and is_storage_error(exc):
+                self.storage_guard.mark_fault("STORAGE_FAULT_HALT", self.last_error)
+                print(json.dumps({"event": "STORAGE_FAULT_HALT", "error": self.last_error}, sort_keys=True), flush=True)
+                # Do not retry: an order may have reached a broker before the
+                # persistence failure.  Stop the cycle for reconciliation.
+                raise StorageFaultHalt(self.last_error) from exc
             self.store.set_state("last_error", self.last_error)
             self.store.conn.commit()
             raise
@@ -270,6 +292,9 @@ class PaperTradingEngine:
             "last_error": self.last_error,
             "dual": self.dual.status(),
             "strategy_pnl": self.strategy_pnl.status(),
+            "storage": self.storage_guard.status() if self.storage_guard else {
+                "status": "NOT_CONFIGURED", "halt_active": False,
+            },
         }
 
     def close(self) -> None:

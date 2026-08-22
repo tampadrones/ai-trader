@@ -219,6 +219,18 @@ def test_fx_risk_spread_stale_and_provider_gates():
                            provider_degraded=True)[1] == "FX_PROVIDER_DEGRADED"
 
 
+def test_fx_risk_allows_fresh_risk_reducing_close_over_entry_limits():
+    pair = instrument()
+    now = datetime.now(timezone.utc)
+    engine = FxRiskEngine(FxRiskConfig(max_pair_exposure=1, max_spread_pips=1))
+    wide = FxQuote(pair.instrument, now, 1.1, 1.1003)
+    approved, reason = engine.evaluate(
+        instrument=pair, quote=wide, units=1, current_pair_units=1,
+        now=now, reduces_exposure=True,
+    )
+    assert approved is True and reason == "APPROVED"
+
+
 def test_fx_calendar_weekend_dst_independent_of_nyse():
     assert fx_market_is_open(datetime(2026, 8, 20, 21, 0, tzinfo=timezone.utc))
     assert not fx_market_is_open(datetime(2026, 8, 21, 22, 0, tzinfo=timezone.utc))

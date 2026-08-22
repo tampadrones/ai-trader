@@ -1,0 +1,320 @@
+[
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "FOREX",
+    "execution_assumptions": {},
+    "family_id": "FX_TREND_MA",
+    "granularity": "1m",
+    "parameter_space": {
+      "fast": [
+        5,
+        10,
+        20,
+        30,
+        50
+      ],
+      "slow": [
+        50,
+        100,
+        150,
+        200
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close"
+    ],
+    "supported_instruments": [
+      "EUR_USD",
+      "GBP_USD",
+      "USD_JPY",
+      "AUD_USD",
+      "USD_CAD"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 240
+  },
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "FOREX",
+    "execution_assumptions": {},
+    "family_id": "FX_BREAKOUT",
+    "granularity": "1m",
+    "parameter_space": {
+      "atr_period": [
+        14,
+        28
+      ],
+      "exit_lookback": [
+        10,
+        20,
+        40,
+        60
+      ],
+      "lookback": [
+        20,
+        40,
+        60,
+        120,
+        240
+      ],
+      "volatility_filter": [
+        false,
+        true
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close"
+    ],
+    "supported_instruments": [
+      "EUR_USD",
+      "GBP_USD",
+      "USD_JPY",
+      "AUD_USD",
+      "USD_CAD"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 240
+  },
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "FOREX",
+    "execution_assumptions": {},
+    "family_id": "FX_MEAN_REVERSION",
+    "granularity": "1m",
+    "parameter_space": {
+      "entry_z": [
+        1.0,
+        1.5,
+        2.0,
+        2.5
+      ],
+      "exit_z": [
+        0.0,
+        0.5
+      ],
+      "lookback": [
+        20,
+        40,
+        60,
+        120
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close"
+    ],
+    "supported_instruments": [
+      "EUR_USD",
+      "GBP_USD",
+      "USD_JPY",
+      "AUD_USD",
+      "USD_CAD"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 120
+  },
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "FOREX",
+    "execution_assumptions": {},
+    "family_id": "FX_VOLATILITY_BREAKOUT",
+    "granularity": "1m",
+    "parameter_space": {
+      "atr_period": [
+        14,
+        28
+      ],
+      "breakout_multiplier": [
+        1.0,
+        1.5,
+        2.0
+      ],
+      "exit_lookback": [
+        10,
+        20,
+        40,
+        60
+      ],
+      "exit_semantics": [
+        "CROSSUNDER",
+        "ATR_TRAIL"
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close"
+    ],
+    "supported_instruments": [
+      "EUR_USD",
+      "GBP_USD",
+      "USD_JPY",
+      "AUD_USD",
+      "USD_CAD"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 60
+  },
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "EQUITY",
+    "execution_assumptions": {},
+    "family_id": "EQ_TREND_MA",
+    "granularity": "1m",
+    "parameter_space": {
+      "fast": [
+        5,
+        10,
+        20,
+        30,
+        50
+      ],
+      "slow": [
+        50,
+        100,
+        150,
+        200
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "supported_instruments": [
+      "SPY"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 240
+  },
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "EQUITY",
+    "execution_assumptions": {},
+    "family_id": "EQ_BREAKOUT",
+    "granularity": "1m",
+    "parameter_space": {
+      "atr_period": [
+        14,
+        28
+      ],
+      "exit_lookback": [
+        10,
+        20,
+        40,
+        60
+      ],
+      "lookback": [
+        20,
+        40,
+        60,
+        120,
+        240
+      ],
+      "volatility_filter": [
+        false,
+        true
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "supported_instruments": [
+      "SPY"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 240
+  },
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "EQUITY",
+    "execution_assumptions": {},
+    "family_id": "EQ_MEAN_REVERSION",
+    "granularity": "1m",
+    "parameter_space": {
+      "entry_z": [
+        1.0,
+        1.5,
+        2.0,
+        2.5
+      ],
+      "exit_z": [
+        0.0,
+        0.5
+      ],
+      "lookback": [
+        20,
+        40,
+        60,
+        120
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "supported_instruments": [
+      "SPY"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 120
+  },
+  {
+    "allowed_directionality": "LONG_ONLY",
+    "asset_class": "EQUITY",
+    "execution_assumptions": {},
+    "family_id": "EQ_VOLATILITY_FILTERED_TREND",
+    "granularity": "1m",
+    "parameter_space": {
+      "atr_period": [
+        14,
+        28
+      ],
+      "breakout_multiplier": [
+        1.0,
+        1.5,
+        2.0
+      ],
+      "exit_lookback": [
+        10,
+        20,
+        40,
+        60
+      ],
+      "exit_semantics": [
+        "CROSSUNDER",
+        "ATR_TRAIL"
+      ]
+    },
+    "required_fields": [
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "supported_instruments": [
+      "SPY"
+    ],
+    "version": "1.0.0",
+    "warmup_bars": 60
+  }
+]

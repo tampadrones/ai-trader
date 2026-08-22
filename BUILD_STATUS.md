@@ -1,7 +1,7 @@
 # FX Month-End Rebalance Build Status
 
 - Current phase: complete; deterministic hypothesis rejected and RL gate correctly closed
-- Workspace: `/mnt/ssd/ai-trader-fx-dev` on fieldvision
+- Workspace: `/mnt/ssd/aitrader` on fieldvision (canonical)
 - Zeus SSH target: `zeus` (`10.0.0.5`, `truenas_admin`); deployment and durability audit complete
 - Branch: `feature/fx-month-end-rebalance`
 - `upstream_base_sha`: `7681fe331fb638beab1ae20d3552c802bbaa9174`

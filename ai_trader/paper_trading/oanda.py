@@ -120,6 +120,21 @@ class OandaReadOnlyClient:
                              {"granularity": granularity, "count": min(int(count), 5000), "price": "MBA"})
         return [normalize_oanda_candle(instrument, item, granularity) for item in data.get("candles", [])]
 
+    def historical_candles(self, instrument: str, *, start: str, end: str,
+                           granularity: str = "M1", count: int | None = None) -> dict[str, Any]:
+        """Return one bounded raw MBA candle window for research acquisition.
+
+        The result is deliberately raw (minus credentials) so acquisition can
+        preserve midpoint, bid, and ask components independently and hash the
+        provider response. This remains a GET-only PRACTICE endpoint.
+        """
+        if count is not None and (int(count) < 1 or int(count) > 5000):
+            raise ValueError("OANDA historical candle count must be between 1 and 5000")
+        params = {"granularity": granularity, "from": start, "to": end, "price": "MBA", "includeFirst": "true"}
+        if count is not None:
+            params["count"] = int(count)
+        return self._request(f"/instruments/{instrument}/candles", params)
+
     def open_positions(self) -> list[dict[str, Any]]:
         return list(self._request(f"/accounts/{self._require_account()}/openPositions").get("positions", []))
 
